@@ -137,3 +137,8 @@ async def prepare(
         body=body,
     )
     return PreparedEmail(gmail.SEND_ACTION, payload, body, *written_by)
+
+
+async def mailbox(gateway: IntegrationGateway, user_id: str) -> str:
+    """The connected Gmail address. Raises EmailStop if it can't be read."""
+    return await _mailbox(gateway, user_id)

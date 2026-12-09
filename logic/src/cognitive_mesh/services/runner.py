@@ -44,6 +44,8 @@ from cognitive_mesh.agents.llm import (
 from cognitive_mesh.config import Settings
 from cognitive_mesh.db import Database
 from cognitive_mesh.integrations.gateway import IntegrationGateway, IntegrationUnavailableError
+from cognitive_mesh.manager import runs as manager_runs
+from cognitive_mesh.manager.service import ManagerService, default_manager_factory
 from cognitive_mesh.models import ApprovalStatus, Chat, Execution, MessageRole, Task, TaskStatus
 from cognitive_mesh.research.providers import (
     ComposioPageReader,
@@ -64,6 +66,7 @@ from cognitive_mesh.workflows.engine import executor as workflow_executor
 logger = logging.getLogger(__name__)
 
 PipelineFactory = Callable[[Settings, IntegrationGateway, str], ContentPipeline]
+ManagerFactory = Callable[[Settings], ManagerService | None]
 
 # Tasks whose graph may still have work to do.
 LIVE_STATUSES = [
@@ -145,6 +148,7 @@ class TaskRunner:
         gateway: IntegrationGateway,
         pipeline_factory: PipelineFactory = default_pipeline_factory,
         signer: ApprovalSigner | None = None,
+        manager_factory: ManagerFactory = default_manager_factory,
     ) -> None:
         self._db = db
         self._settings = settings
@@ -156,6 +160,7 @@ class TaskRunner:
             signer=signer,
             build_pipeline=lambda user_id: pipeline_factory(settings, gateway, user_id),
             memory=self.memory,
+            manager=manager_factory(settings),
         )
         self._graph: Any = None
         self._conn: aiosqlite.Connection | None = None
@@ -240,11 +245,13 @@ class TaskRunner:
         if execution_id is not None:
             await self.start_execution(execution_id)
             return True
-        if self._deps.signer is None:
-            return False
-        return await workflow_executor.advance_due(
-            self._db, self._deps.gateway, self._deps.signer
-        )
+        moved = False
+        if self._deps.signer is not None:
+            moved = await workflow_executor.advance_due(
+                self._db, self._deps.gateway, self._deps.signer
+            )
+        # Manager tasks follow their workflow runs, and results are posted to the chat.
+        return await manager_runs.sync(self._db) or moved
 
     async def _claim_next(self) -> uuid.UUID | None:
         async with self._db.sessionmaker() as s:

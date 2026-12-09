@@ -95,6 +95,7 @@ async def create_run(
     created_by: uuid.UUID,
     plan: WorkflowPlan,
     chat_id: uuid.UUID | None = None,
+    task_id: uuid.UUID | None = None,
 ) -> WorkflowRun:
     """Server-side only. No API accepts a plan from the browser or from a model."""
     run_id = uuid7()
@@ -136,6 +137,7 @@ async def create_run(
         workspace_id=workspace_id,
         created_by=created_by,
         chat_id=chat_id,
+        task_id=task_id,
         playbook=plan.playbook,
         playbook_version=plan.version,
         title=plan.title,
@@ -189,10 +191,14 @@ async def get_run(session: AsyncSession, account: Account, run_id: uuid.UUID) ->
     return run
 
 
-async def list_runs(session: AsyncSession, account: Account) -> list[WorkflowRun]:
+async def list_runs(
+    session: AsyncSession, account: Account, chat_id: uuid.UUID | None = None
+) -> list[WorkflowRun]:
+    query = select(WorkflowRun).where(WorkflowRun.workspace_id == account.workspace.id)
+    if chat_id is not None:
+        query = query.where(WorkflowRun.chat_id == chat_id)
     rows = await session.scalars(
-        select(WorkflowRun)
-        .where(WorkflowRun.workspace_id == account.workspace.id)
+        query
         .order_by(WorkflowRun.id.desc())
         .limit(100)
         .execution_options(populate_existing=True)

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from agents.testing import ScriptedModel
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI, HTTPException, Request
@@ -21,6 +22,7 @@ from cognitive_mesh.integrations.gateway import (
     ToolNotAllowedError,
 )
 from cognitive_mesh.main import create_app
+from cognitive_mesh.manager.service import ManagerService
 from cognitive_mesh.services.clerk_profiles import ClerkProfile, ProfileFetchError
 from tests.fakes_ai import FakeTeam
 
@@ -339,5 +341,36 @@ async def app(
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+
+
+# ---------- the Agents SDK Manager, with a scripted model (never Gemini) ----------
+@pytest.fixture
+def model() -> ScriptedModel:
+    return ScriptedModel()
+
+
+@pytest.fixture
+async def manager_app(
+    migrated: Settings, profile_fetcher: FakeProfileFetcher, gateway: FakeGateway,
+    team: FakeTeam, model: ScriptedModel,
+) -> AsyncIterator[FastAPI]:
+    app = create_app(
+        migrated,
+        profile_fetcher=profile_fetcher,
+        integration_gateway=gateway,
+        pipeline_factory=lambda _s, _g, _u: team.pipeline(),
+        manager_factory=lambda _s: ManagerService(model),
+    )
+    app.dependency_overrides[verify_clerk_session] = fake_verify_clerk_session
+    yield app
+    await app.state.runner.close()
+    await app.state.db.dispose()
+
+
+@pytest.fixture
+async def mclient(manager_app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=manager_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c

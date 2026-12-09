@@ -10,6 +10,7 @@ from sqlalchemy import update
 from cognitive_mesh.config import Settings
 from cognitive_mesh.db import Database
 from cognitive_mesh.integrations.gateway import IntegrationGateway
+from cognitive_mesh.manager.service import ManagerService
 from cognitive_mesh.models import Chat, Execution, MessageRole, Task, TaskStatus
 from cognitive_mesh.security.approval_signing import ApprovalSigner
 from cognitive_mesh.services import audit, conversation
@@ -32,6 +33,7 @@ class GraphDeps:
     signer: ApprovalSigner | None
     build_pipeline: PipelineBuilder  # user_id -> pipeline
     memory: LongTermMemory
+    manager: ManagerService | None = None  # the Agents SDK Manager; None means legacy routing
 
 
 class NodeContext:
@@ -112,6 +114,18 @@ class NodeContext:
             await transition(s, task, allowed_from=[TaskStatus.RUNNING], to=TaskStatus.COMPLETED)  # type: ignore[arg-type]
             await s.commit()
         return {"outcome": "unsupported"}
+
+    async def hand_off_to_run(self, state: GraphState, text: str) -> GraphState:
+        """The Manager's plan waits for approval as a workflow run; manager/runs.py ends it."""
+        await self.say(state, text)
+        async with self.db.sessionmaker() as s:
+            task = await s.get(Task, uuid.UUID(state["task_id"]), populate_existing=True)
+            if task is not None and task.status == TaskStatus.RUNNING and self.still_mine(task, state):
+                await transition(
+                    s, task, allowed_from=[TaskStatus.RUNNING], to=TaskStatus.AWAITING_APPROVAL
+                )
+                await s.commit()
+        return {"outcome": "handed_off"}
 
     async def ai_context(self, state: GraphState, query: str) -> conversation.ConversationContext:
         task = await self.load_task(state)

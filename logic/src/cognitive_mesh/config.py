@@ -1,7 +1,7 @@
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 from pydantic.fields import FieldInfo
@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     run_worker: bool = True
     worker_poll_seconds: float = 2.0
     max_review_rounds: int = 2
+    # Front door for chat messages. "legacy": keyword router, then the one-shot Manager.
+    # "agents": the OpenAI Agents SDK Manager (tool loop, multi-task); legacy is its fallback.
+    manager_engine: Literal["legacy", "agents"] = "legacy"
+    manager_model: str = ""  # empty means llm_model
+    manager_max_turns: int = 6  # model calls per message, at most
+    manager_timeout_seconds: float = 90.0
     # LangGraph checkpoints live in their OWN SQLite file, separate from app records.
     checkpoint_db_path: str = (PROJECT_ROOT / "data" / "checkpoints.db").as_posix()
     # Long-term memory (LangGraph store), also in its own SQLite file.

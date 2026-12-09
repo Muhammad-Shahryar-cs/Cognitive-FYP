@@ -9,10 +9,12 @@ from cognitive_mesh.api import api_router
 from cognitive_mesh.config import Settings, get_settings
 from cognitive_mesh.db import Database
 from cognitive_mesh.integrations.gateway import ComposioGateway, IntegrationGateway
+from cognitive_mesh.manager.service import default_manager_factory
 from cognitive_mesh.security.approval_signing import ApprovalSigner
 from cognitive_mesh.services.clerk_profiles import ClerkApiProfileFetcher, ProfileFetcher
 from cognitive_mesh.services.errors import DomainError
 from cognitive_mesh.services.runner import (
+    ManagerFactory,
     PipelineFactory,
     TaskRunner,
     default_pipeline_factory,
@@ -25,6 +27,7 @@ def create_app(
     profile_fetcher: ProfileFetcher | None = None,
     integration_gateway: IntegrationGateway | None = None,
     pipeline_factory: PipelineFactory | None = None,
+    manager_factory: ManagerFactory | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = Database(settings.database_url, echo=settings.database_echo)
@@ -38,7 +41,8 @@ def create_app(
         ApprovalSigner(settings.approval_signing_key) if settings.approval_signing_key else None
     )
     runner = TaskRunner(
-        db, settings, gateway, pipeline_factory or default_pipeline_factory, signer=signer
+        db, settings, gateway, pipeline_factory or default_pipeline_factory, signer=signer,
+        manager_factory=manager_factory or default_manager_factory,
     )
 
     @asynccontextmanager

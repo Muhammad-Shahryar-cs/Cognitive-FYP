@@ -8,11 +8,13 @@ import { ApprovalCard } from "@/components/command/approval-card";
 import { AutoRefresh } from "@/components/command/auto-refresh";
 import { CommandComposer } from "@/components/command/command-composer";
 import { DraftSummary } from "@/components/command/draft-summary";
+import { PlanCard } from "@/components/command/plan-card";
 import { PublicationStatus } from "@/components/command/publication-status";
 import { TaskCard } from "@/components/command/task-card";
 import { QuickCommand } from "@/components/dashboard/quick-command";
 import {
   getChat,
+  getChatRuns,
   getDrafts,
   getPendingApprovals,
   getPublications,
@@ -79,10 +81,13 @@ async function ChatView({ chatId }: { chatId: string }) {
     throw e;
   }
   const { chat, messages, tasks } = detail;
-  const [drafts, publications] = await Promise.all([
+  const [drafts, publications, runs] = await Promise.all([
     Promise.all(tasks.map((t) => getDrafts(t.id))),
     Promise.all(tasks.map((t) => getPublications(t.id))),
+    getChatRuns(chat.id).catch(() => []),
   ]);
+  // The Manager's plans: one card per run that is waiting for approval.
+  const plans = runs.filter((r) => r.status === "AWAITING_APPROVAL").reverse();
   const awaiting = tasks.filter((t) => t.status === "AWAITING_APPROVAL");
   const pending = (await Promise.all(awaiting.map((t) => getPendingApprovals(t.id)))).flat();
   const accountLabel = pending.length ? await linkedInLabel() : "";
@@ -116,6 +121,9 @@ async function ChatView({ chatId }: { chatId: string }) {
             ),
           )}
         </ol>
+        {plans.map((run) => (
+          <PlanCard key={run.id} run={run} />
+        ))}
         {pending.map((a) => (
           <ApprovalCard
             key={a.id}

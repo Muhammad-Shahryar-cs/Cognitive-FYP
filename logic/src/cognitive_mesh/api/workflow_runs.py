@@ -40,6 +40,8 @@ class WorkflowRunOut(BaseModel):
     """Everything needed for informed consent. No signature is exposed."""
 
     id: uuid.UUID
+    chat_id: uuid.UUID | None
+    task_id: uuid.UUID | None
     playbook: str
     playbook_version: int
     title: str
@@ -65,6 +67,8 @@ async def _out(session: SessionDep, run: WorkflowRun) -> WorkflowRunOut:
     steps = await ledger.load_steps(session, run.id)
     return WorkflowRunOut(
         id=run.id,
+        chat_id=run.chat_id,
+        task_id=run.task_id,
         playbook=run.playbook,
         playbook_version=run.playbook_version,
         title=run.title,
@@ -79,8 +83,11 @@ async def _out(session: SessionDep, run: WorkflowRun) -> WorkflowRunOut:
 
 
 @router.get("", response_model=list[WorkflowRunOut])
-async def list_runs(account: CurrentAccountDep, session: SessionDep) -> list[WorkflowRunOut]:
-    return [await _out(session, run) for run in await ledger.list_runs(session, account)]
+async def list_runs(
+    account: CurrentAccountDep, session: SessionDep, chat_id: uuid.UUID | None = None
+) -> list[WorkflowRunOut]:
+    runs = await ledger.list_runs(session, account, chat_id)
+    return [await _out(session, run) for run in runs]
 
 
 @router.get("/{run_id}", response_model=WorkflowRunOut)
