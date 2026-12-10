@@ -35,12 +35,9 @@ from cognitive_mesh.agents.employees import (
     ReviewEmployee,
 )
 from cognitive_mesh.agents.errors import CitationError, ResearchFailedError
-from cognitive_mesh.agents.llm import (
-    MANAGER_TIMEOUT_SECONDS,
-    build_chat_model,
-    is_quota_exhausted,
-    quota_retry_seconds,
-)
+from cognitive_mesh.agents.llm import build_chat_model, is_quota_exhausted, quota_retry_seconds
+from cognitive_mesh.agents.model_chain import ModelChain, build_model_chain
+from cognitive_mesh.agents.providers import bedrock_rest
 from cognitive_mesh.config import Settings
 from cognitive_mesh.db import Database
 from cognitive_mesh.integrations.gateway import IntegrationGateway, IntegrationUnavailableError
@@ -85,28 +82,41 @@ CONTINUABLE_STATUSES = (TaskStatus.RUNNING, TaskStatus.APPROVED, TaskStatus.EXEC
 def default_pipeline_factory(
     settings: Settings, gateway: IntegrationGateway, user_id: str
 ) -> ContentPipeline:
-    model = build_chat_model(settings)
-    provider = (
-        GeminiGroundingProvider(model)
-        if settings.search_provider == "gemini"
-        else ComposioSearchProvider(gateway, user_id)
-    )
+    """Each employee gets its own model chain: Bedrock first when LLM_PROVIDER=bedrock,
+    then Gemini (one shared Gemini model, so its key rotation is shared too)."""
+    gemini = build_chat_model(settings) if settings.gemini_backs_up else None
+
+    def chain(role: str) -> ModelChain:
+        return build_model_chain(settings, role, gemini)
+
+    if settings.search_provider == "gemini":
+        if gemini is None:
+            raise ConfigurationError("SEARCH_PROVIDER=gemini needs GOOGLE_API_KEY")
+        provider: Any = GeminiGroundingProvider(gemini)  # Google Search grounding is Gemini-only
+    else:
+        provider = ComposioSearchProvider(gateway, user_id)
     return ContentPipeline(
-        intent=IntentAnalyst(model),
-        researcher=ResearchEmployee(model, provider),
-        writer=ContentEmployee(model),
-        reviewer=ReviewEmployee(model),
+        intent=IntentAnalyst(chain("intent")),
+        researcher=ResearchEmployee(chain("research"), provider),
+        writer=ContentEmployee(chain("writer")),
+        reviewer=ReviewEmployee(chain("review")),
         max_review_rounds=settings.max_review_rounds,
         page_reader=ComposioPageReader(gateway, user_id),
-        email_writer=EmailEmployee(model),
-        summarizer=ConversationSummarizer(model),
-        # Routing is a small classification, so it uses low thinking to respond quickly.
-        manager=ManagerAgent(
-            build_chat_model(
-                settings, thinking_level="low", timeout_seconds=MANAGER_TIMEOUT_SECONDS
-            )
-        ),
+        email_writer=EmailEmployee(chain("email")),
+        summarizer=ConversationSummarizer(chain("summary")),
+        # Routing is a small classification: a fast model, short timeout, low thinking.
+        manager=ManagerAgent(chain("router")),
     )
+
+
+def _bedrock_blocked(exc: BaseException) -> bool:
+    cause: BaseException | None = exc
+    while cause is not None:
+        rest = bedrock_rest(cause)
+        if rest is not None and rest.whole_provider:
+            return True
+        cause = cause.__cause__ or cause.__context__
+    return False
 
 
 def _user_facing_error(exc: Exception) -> str:
@@ -119,6 +129,12 @@ def _user_facing_error(exc: Exception) -> str:
         return (
             "The AI model's daily free-tier limit has been reached, so I stopped." + when
             + " Press Retry after it resets, or enable billing on the Gemini project."
+        )
+    if _bedrock_blocked(exc):
+        return (
+            "Amazon Bedrock refused the request for this AWS account or key, and no backup "
+            "model is set up, so I stopped. Check the Bedrock key and account access, or set "
+            "LLM_FALLBACK=gemini with a Gemini key."
         )
     if isinstance(exc, ResearchFailedError):
         return "I couldn't find reliable, citable sources for this topic. Try a broader topic."

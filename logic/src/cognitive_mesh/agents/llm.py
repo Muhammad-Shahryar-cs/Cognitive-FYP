@@ -4,6 +4,7 @@ import random
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from typing import Any
 
+import openai
 from google.genai import errors as genai_errors
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
@@ -17,7 +18,7 @@ from cognitive_mesh.services.errors import ConfigurationError
 
 logger = logging.getLogger(__name__)
 
-LLM_PROVIDER = "google_genai"  # recorded with every draft for traceability
+LLM_PROVIDER = "google_genai"  # recorded on drafts written by Gemini
 MODEL_TIMEOUT_SECONDS = 240.0  # default-thinking drafts were measured at about 154 seconds
 MANAGER_TIMEOUT_SECONDS = 20.0  # routing must never hold up the user's chat
 DEFAULT_QUOTA_COOLDOWN_SECONDS = 60.0  # used when Google's 429 gives no retry time
@@ -60,6 +61,11 @@ def is_transient(exc: Exception) -> bool:
         ),
     ):
         return True
+    if isinstance(exc, openai.APIConnectionError):  # Bedrock/OpenAI-compatible network drop
+        return True
+    if isinstance(exc, openai.APIStatusError):
+        # 5xx clears up; Bedrock's 429 means a quota of 0 on this account, so it does not.
+        return exc.status_code >= 500
     client_error = _client_error(exc)
     if client_error is not None and client_error.code == 429:
         # Per-minute limits clear quickly; daily quotas (retry in hours) must not be retried.

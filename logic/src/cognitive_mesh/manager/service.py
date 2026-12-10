@@ -86,7 +86,7 @@ def default_manager_factory(settings: Settings) -> ManagerService | None:
     try:
         model = build_manager_model(settings)
     except ConfigurationError:
-        logger.warning("MANAGER_ENGINE=agents but no Gemini key is set; using the legacy router")
+        logger.warning("MANAGER_ENGINE=agents but no model key is set; using the legacy router")
         return None
     return ManagerService(
         model,

@@ -14,13 +14,19 @@ import json
 from typing import Any, Literal, Protocol
 
 from deepagents import create_deep_agent
-from langchain.agents.middleware import ModelRetryMiddleware, ToolRetryMiddleware
+from deepagents.middleware.subagents import GENERAL_PURPOSE_SUBAGENT
+from langchain.agents.middleware import (
+    ModelCallLimitMiddleware,
+    ModelRetryMiddleware,
+    ToolRetryMiddleware,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import tool
 
 from cognitive_mesh.agents import prompts
 from cognitive_mesh.agents.errors import ResearchFailedError
 from cognitive_mesh.agents.llm import call_with_retry, is_transient
+from cognitive_mesh.agents.model_chain import ModelChain, structured
 from cognitive_mesh.agents.schemas import (
     LINKEDIN_MAX_CHARS,
     CommandIntent,
@@ -34,6 +40,8 @@ from cognitive_mesh.agents.schemas import (
 )
 from cognitive_mesh.research.providers import SearchProvider
 from cognitive_mesh.research.sources import SourceRegistry
+
+AnyModel = BaseChatModel | ModelChain  # a chain in the app, a plain model in tests
 
 
 def _sources_block(registry: SourceRegistry) -> str:
@@ -90,8 +98,8 @@ class Reviewer(Protocol):
 
 # ---------- implementations ----------
 class IntentAnalyst:
-    def __init__(self, model: BaseChatModel) -> None:
-        self._llm = model.with_structured_output(CommandIntent, method="json_schema")
+    def __init__(self, model: AnyModel) -> None:
+        self._llm = structured(model, CommandIntent)
 
     async def analyze(self, command: str) -> CommandIntent:
         messages = [("system", prompts.INTENT), ("user", command)]
@@ -99,6 +107,7 @@ class IntentAnalyst:
 
 
 MAX_SEARCHES = 6  # per research run: bounds latency, cost and source sprawl
+MAX_MODEL_CALLS = 20  # per research run on Bedrock: searches, planning and the final answer
 HITS_PER_SEARCH = 5
 
 BUDGET_REACHED = (
@@ -149,22 +158,46 @@ def research_tools(
 class ResearchEmployee:
     """Deep Agent: plans its research (todo list) and runs multiple searches."""
 
-    def __init__(self, model: BaseChatModel, provider: SearchProvider) -> None:
+    def __init__(self, model: AnyModel, provider: SearchProvider) -> None:
         self._model = model
         self._provider = provider
+
+    def _model_and_middleware(self) -> tuple[BaseChatModel, list[Any], list[Any]]:
+        """Model, extra middleware and subagents. With several models in the chain, every
+        model call (the general-purpose subagent's too) can move to the next model."""
+        retry = ModelRetryMiddleware(max_retries=3, retry_on=is_transient, on_failure="error")
+        if not isinstance(self._model, ModelChain):
+            return self._model, [retry], []
+        chain = self._model
+        middleware: list[Any] = []
+        if chain.uses_bedrock:
+            # Bedrock models can loop on tools (handoff 2.3): cap model calls per run.
+            middleware.append(
+                ModelCallLimitMiddleware(run_limit=MAX_MODEL_CALLS, exit_behavior="end")
+            )
+        if len(chain.options) == 1:
+            return chain.primary, [*middleware, retry], []
+        # Retry stays outside the fallback, so a retry starts again from the first ready model.
+        model_middleware = [retry, chain.fallback_middleware()]
+        general = {
+            **GENERAL_PURPOSE_SUBAGENT, "model": chain.primary, "middleware": model_middleware,
+        }
+        return chain.primary, [*middleware, *model_middleware], [general]
 
     async def research(
         self, intent: CommandIntent, profile: str, registry: SourceRegistry
     ) -> ResearchFindings:
+        model, model_middleware, subagents = self._model_and_middleware()
         agent = create_deep_agent(
-            model=self._model,
+            model=model,
             tools=research_tools(self._provider, registry),
             system_prompt=prompts.RESEARCH.format(max_searches=MAX_SEARCHES),
             response_format=ResearchFindings,
             middleware=[
-                ModelRetryMiddleware(max_retries=3, retry_on=is_transient, on_failure="error"),
+                *model_middleware,
                 ToolRetryMiddleware(max_retries=2, retry_on=is_transient, on_failure="continue"),
             ],
+            subagents=subagents or None,
             name="research_employee",
         )
         brief = (
@@ -181,8 +214,8 @@ class ResearchEmployee:
 
 
 class ContentEmployee:
-    def __init__(self, model: BaseChatModel) -> None:
-        self._llm = model.with_structured_output(PostDraft, method="json_schema")
+    def __init__(self, model: AnyModel) -> None:
+        self._llm = structured(model, PostDraft)
 
     async def write(
         self,
@@ -237,8 +270,8 @@ class ContentEmployee:
 class EmailEmployee:
     """Writes subject and body only. It has no tools and never sees mailbox content."""
 
-    def __init__(self, model: BaseChatModel) -> None:
-        self._llm = model.with_structured_output(EmailDraft, method="json_schema")
+    def __init__(self, model: AnyModel) -> None:
+        self._llm = structured(model, EmailDraft)
 
     async def write_email(
         self, request: str, feedback: list[str], previous_text: str | None, context: str = ""
@@ -257,8 +290,8 @@ class EmailEmployee:
 class ManagerAgent:
     """The Supervisor: returns one typed decision. It has no tools and cannot act."""
 
-    def __init__(self, model: BaseChatModel) -> None:
-        self._llm = model.with_structured_output(ManagerDecision, method="json_schema")
+    def __init__(self, model: AnyModel) -> None:
+        self._llm = structured(model, ManagerDecision)
 
     async def decide(self, message: str, context: str = "") -> ManagerDecision:
         user = message
@@ -272,8 +305,8 @@ class ManagerAgent:
 class ConversationSummarizer:
     """Compacts older chat messages. It has no tools."""
 
-    def __init__(self, model: BaseChatModel) -> None:
-        self._llm = model.with_structured_output(ConversationSummary, method="json_schema")
+    def __init__(self, model: AnyModel) -> None:
+        self._llm = structured(model, ConversationSummary)
 
     async def summarize(self, previous: str, transcript: str) -> str:
         user = (
@@ -286,8 +319,8 @@ class ConversationSummarizer:
 
 
 class ReviewEmployee:
-    def __init__(self, model: BaseChatModel) -> None:
-        self._llm = model.with_structured_output(ReviewVerdict, method="json_schema")
+    def __init__(self, model: AnyModel) -> None:
+        self._llm = structured(model, ReviewVerdict)
 
     async def review(
         self,

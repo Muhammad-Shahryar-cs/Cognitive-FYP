@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from cognitive_mesh.agents import prompts
 from cognitive_mesh.agents.llm import LLM_PROVIDER
+from cognitive_mesh.agents.model_chain import ModelUsage, track_model_usage
 from cognitive_mesh.agents.schemas import CommandIntent, ResearchFindings, full_post_text
 from cognitive_mesh.models import Chat, ContentDraft, MessageRole, Task, TaskStatus
 from cognitive_mesh.research.sources import SourceRegistry
@@ -120,29 +121,30 @@ def build_content_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
 
             memory_context = await ai_context(state, state["command"])
             try:
-                rounds = await pipeline.write_and_review(
-                CommandIntent(**state["intent"]),
-                state["profile"],
-                (
-                    ResearchFindings(**state["findings"])
-                    if state["findings"].get("insights")
-                    else ResearchFindings.model_construct(**NO_RESEARCH)
-                ),
-                registry,
-                feedback=state.get("feedback") or [],
-                first_version=first,
-                # A user's change request revises the draft they actually saw.
-                previous_text=state.get("draft_text") if state.get("feedback") else None,
-                on_event=sink(state),
-                should_stop=cancelled,
-                context=memory_context.text,
-                trusted_text=memory_context.trusted_text,
-                )
+                with track_model_usage() as usage:
+                    rounds = await pipeline.write_and_review(
+                    CommandIntent(**state["intent"]),
+                    state["profile"],
+                    (
+                        ResearchFindings(**state["findings"])
+                        if state["findings"].get("insights")
+                        else ResearchFindings.model_construct(**NO_RESEARCH)
+                    ),
+                    registry,
+                    feedback=state.get("feedback") or [],
+                    first_version=first,
+                    # A user's change request revises the draft they actually saw.
+                    previous_text=state.get("draft_text") if state.get("feedback") else None,
+                    on_event=sink(state),
+                    should_stop=cancelled,
+                    context=memory_context.text,
+                    trusted_text=memory_context.trusted_text,
+                    )
             except WorkflowStopped:
                 return {"outcome": "cancelled"}
             if await cancelled():  # cancelled during the final review: keep nothing
                 return {"outcome": "cancelled"}
-            saved = await _save_rounds(state, rounds, registry)
+            saved = await _save_rounds(state, rounds, registry, usage)
         return {
             "draft_text": saved.text,
             "draft_id": str(saved.id),
@@ -152,9 +154,14 @@ def build_content_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
         }
 
     async def _save_rounds(
-        state: GraphState, rounds: list[DraftRound], registry: SourceRegistry
+        state: GraphState, rounds: list[DraftRound], registry: SourceRegistry,
+        usage: ModelUsage | None = None,
     ) -> ContentDraft:
         sources = registry.to_dicts()
+        # The model that wrote the drafts (Bedrock, or Gemini after a fallback).
+        model, provider = (usage.answered_by("writer") if usage else None) or (
+            deps.settings.llm_model, LLM_PROVIDER
+        )
         final_round = rounds[-1]
         async with db.sessionmaker() as s:
             task = await s.get(Task, uuid.UUID(state["task_id"]))
@@ -177,8 +184,8 @@ def build_content_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
                         "problems": rnd.problems,
                     },
                     accepted=rnd.accepted, is_final=rnd is final_round,
-                    model=deps.settings.llm_model,
-                    provider=LLM_PROVIDER,
+                    model=model,
+                    provider=provider,
                     prompt_version=prompts.PROMPT_VERSION,
                     claims=rnd.claims,
                     quality={"blocking": rnd.problems, "style": rnd.style_notes},
