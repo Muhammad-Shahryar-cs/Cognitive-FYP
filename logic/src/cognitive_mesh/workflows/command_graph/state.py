@@ -7,9 +7,12 @@ from typing import Any, Literal, TypedDict
 
 Outcome = Literal[
     "", "unsupported", "awaiting", "approved", "published", "rejected", "changes", "cancelled",
-    "failed",
+    "failed", "handed_off",
 ]
-TERMINAL_OUTCOMES = {"unsupported", "approved", "published", "rejected", "cancelled", "failed"}
+# handed_off: the Manager's plan is a workflow run now; manager/runs.py finishes the task.
+TERMINAL_OUTCOMES = {
+    "unsupported", "approved", "published", "rejected", "cancelled", "failed", "handed_off",
+}
 NO_RESEARCH: dict[str, Any] = {"summary": "", "insights": []}
 
 

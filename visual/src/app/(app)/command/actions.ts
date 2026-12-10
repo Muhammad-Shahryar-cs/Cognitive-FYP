@@ -106,3 +106,20 @@ export async function retryTaskAction(taskId: string): Promise<FormState> {
   refresh();
   return { error: null };
 }
+
+// ---------- Manager plans ----------
+/** Approve the exact plan shown: its fingerprint and gate come from the rendered card. */
+export async function approvePlanAction(
+  runId: string,
+  planHash: string,
+  gate: number,
+): Promise<FormState> {
+  return approvalCall(`/workflow-runs/${encodeURIComponent(runId)}/approve`, {
+    plan_hash: planHash,
+    gate,
+  });
+}
+
+export async function rejectPlanAction(runId: string): Promise<FormState> {
+  return approvalCall(`/workflow-runs/${encodeURIComponent(runId)}/reject`, {});
+}

@@ -24,5 +24,8 @@ class ChatMemory(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("chats.id", ondelete="CASCADE"), unique=True
     )
     pending: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    # The Agents SDK Manager's open tasks for this chat (manager/state.py). Separate from
+    # `pending`, which belongs to the legacy router and stays its fallback state.
+    manager_state: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     summary: Mapped[str] = mapped_column(Text, default="", server_default="")
     compacted_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

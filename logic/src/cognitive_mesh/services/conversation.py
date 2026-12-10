@@ -59,7 +59,7 @@ COMPACT_AT_EXCHANGES = 10
 MAX_CONTEXT_MESSAGE_CHARS = 500
 MAX_CONTEXT_CHARS = 4000
 MAX_TRANSCRIPT_MESSAGE_CHARS = 800
-_CANCEL_WORDS = {"cancel", "stop", "never mind", "nevermind", "forget it"}
+CANCEL_WORDS = {"cancel", "stop", "never mind", "nevermind", "forget it"}
 _NEW_COMMAND_ACTIONS = {
     "post_as_is", "write", "research", "gmail", "calendar", "sheets", "crm", "notion", "social",
 }
@@ -142,6 +142,9 @@ def _route_to_dict(
     }
 
 
+route_to_dict = _route_to_dict  # public name for the Manager's child tasks
+
+
 def _resolution_from_dict(data: dict[str, Any]) -> Resolution:
     route = Route(
         action=data["action"],
@@ -164,6 +167,8 @@ def route_label(data: dict[str, Any] | None) -> str | None:
     """Which specialist handled a task, for the task card."""
     if not data:
         return None
+    if data.get("engine") == "agents":  # stored by manager/front_door.py
+        return "Manager agent"
     action = data.get("action")
     if action == "calendar" and data.get("calendar"):
         return _CALENDAR_LABELS.get(data["calendar"]["kind"])
@@ -313,7 +318,7 @@ async def resolve(
     resolution = Resolution(raw, fresh)
 
     if fresh.action != "memory":
-        if pending and raw.strip().lower().rstrip(".!") in _CANCEL_WORDS:
+        if pending and raw.strip().lower().rstrip(".!") in CANCEL_WORDS:
             resolution = Resolution(raw, Route("unsupported"), CANCELLED_REPLY)
             row.pending = None
         else:

@@ -6,6 +6,7 @@ from typing import Any
 from cognitive_mesh.agents.schemas import CommandIntent, ManagerDecision
 from cognitive_mesh.integrations import linkedin
 from cognitive_mesh.integrations.gateway import IntegrationUnavailableError, ToolExecutionError
+from cognitive_mesh.manager import front_door
 from cognitive_mesh.models import Task, TaskStatus
 from cognitive_mesh.services import conversation
 from cognitive_mesh.services.connectors import get_active_connection
@@ -40,6 +41,32 @@ def build_routing_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
 
         async def decide_route(message: str, context: str) -> ManagerDecision:
             return await deps.build_pipeline(state["user_id"]).decide_route(message, context)
+
+        # A task with a legacy route (a retry, or a child task the Manager started) stays on
+        # the legacy path; everything else goes to the Manager first when it is enabled.
+        manager_task = front_door.is_manager_route(task.resolved_route)
+        if manager_task or (deps.manager is not None and not task.resolved_route):
+            answered = await front_door.handle(
+                task, db=db, gateway=deps.gateway, memory=deps.memory, service=deps.manager,
+                signer=deps.signer,
+            )
+            if answered is not None:
+                await event(
+                    state, "route.selected", "manager",
+                    {
+                        "mode": "manager",
+                        "routed_by": front_door.ENGINE,
+                        "specialist": "Manager agent",
+                        "reads": [r.tool for r in answered.reads],
+                        "model_calls": answered.model_calls,
+                        "replayed": answered.replayed,
+                        "run_id": str(answered.run_id) if answered.run_id else None,
+                    },
+                )
+                if answered.run_id is not None:
+                    return await ctx.hand_off_to_run(state, answered.reply)
+                return await finish_with_reply(state, answered.reply)
+            await event(state, "manager.unavailable", "manager", {"fallback": "legacy"})
 
         async with db.sessionmaker() as s:
             current = await s.get(Task, task.id, populate_existing=True)

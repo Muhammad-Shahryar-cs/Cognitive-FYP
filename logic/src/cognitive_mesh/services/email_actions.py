@@ -10,6 +10,7 @@ from typing import Any
 
 from cognitive_mesh.agents import prompts
 from cognitive_mesh.agents.llm import LLM_PROVIDER
+from cognitive_mesh.agents.model_chain import track_model_usage
 from cognitive_mesh.integrations import gmail
 from cognitive_mesh.integrations.gateway import (
     IntegrationGateway,
@@ -122,12 +123,14 @@ async def prepare(
         written_by = ("none", "user", "none")
     else:
         request = command.topic or f"Subject: {command.subject}\n\n{command.body}"
-        draft = await build_pipeline(user_id).write_email(
-            request, feedback=feedback, previous_text=previous_text, should_stop=should_stop,
-            context=context, trusted_text=trusted_text,
-        )
+        with track_model_usage() as usage:
+            draft = await build_pipeline(user_id).write_email(
+                request, feedback=feedback, previous_text=previous_text, should_stop=should_stop,
+                context=context, trusted_text=trusted_text,
+            )
         subject, body = draft.subject, draft.body
-        written_by = (model_name, LLM_PROVIDER, prompts.EMAIL_PROMPT_VERSION)
+        model, provider = usage.answered_by("email") or (model_name, LLM_PROVIDER)
+        written_by = (model, provider, prompts.EMAIL_PROMPT_VERSION)
     payload = gmail.build_send_payload(
         account=account,
         to=list(command.to),
@@ -137,3 +140,8 @@ async def prepare(
         body=body,
     )
     return PreparedEmail(gmail.SEND_ACTION, payload, body, *written_by)
+
+
+async def mailbox(gateway: IntegrationGateway, user_id: str) -> str:
+    """The connected Gmail address. Raises EmailStop if it can't be read."""
+    return await _mailbox(gateway, user_id)

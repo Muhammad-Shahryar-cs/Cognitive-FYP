@@ -253,3 +253,45 @@ export const getPendingApprovals = (taskId: string) =>
 
 export const listChats = () => backendFetch<Chat[]>("/chats");
 export const getChat = (id: string) => backendFetch<ChatDetail>(`/chats/${encodeURIComponent(id)}`);
+
+// ---------- Manager plans (one signed workflow run, approved as one card) ----------
+export type WorkflowStepStatus =
+  | "PENDING"
+  | "WAITING"
+  | "SENDING"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "NEEDS_CHECK"
+  | "SKIPPED";
+
+export type WorkflowStep = {
+  key: string;
+  position: number;
+  gate: number;
+  depends_on: string[];
+  action_type: string | null;
+  toolkit_slug: string | null;
+  payload: Record<string, unknown> | null;
+  payload_hash: string;
+  status: WorkflowStepStatus;
+  external_url: string | null;
+  error: string | null;
+};
+
+export type WorkflowRun = {
+  id: string;
+  chat_id: string | null;
+  task_id: string | null;
+  playbook: string;
+  title: string;
+  status: string;
+  plan_hash: string;
+  approved_gate: number;
+  last_gate: number;
+  error: string | null;
+  created_at: string;
+  steps: WorkflowStep[];
+};
+
+export const getChatRuns = (chatId: string) =>
+  backendFetch<WorkflowRun[]>(`/workflow-runs?chat_id=${encodeURIComponent(chatId)}`);

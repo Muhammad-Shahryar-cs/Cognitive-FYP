@@ -121,6 +121,9 @@ def _new_execution(task: Task, attempt: int) -> Execution:
     )
 
 
+new_execution = _new_execution  # public name for tasks the Manager starts
+
+
 async def create_task(
     session: AsyncSession, account: Account, chat_id: uuid.UUID, request: str
 ) -> Task:

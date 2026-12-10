@@ -1,7 +1,7 @@
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 from pydantic.fields import FieldInfo
@@ -82,6 +82,25 @@ class Settings(BaseSettings):
     run_worker: bool = True
     worker_poll_seconds: float = 2.0
     max_review_rounds: int = 2
+    # Front door for chat messages. "legacy": keyword router, then the one-shot Manager.
+    # "agents": the OpenAI Agents SDK Manager (tool loop, multi-task); legacy is its fallback.
+    manager_engine: Literal["legacy", "agents"] = "legacy"
+    manager_model: str = ""  # empty means llm_model
+    manager_max_turns: int = 6  # model calls per message, at most
+    manager_timeout_seconds: float = 90.0
+    # --- Model provider ---
+    # "bedrock": every agent uses Amazon Bedrock models first (OpenAI-compatible Mantle route).
+    # "gemini": Gemini only, as before. LLM_FALLBACK=gemini moves a failed Bedrock call to Gemini.
+    llm_provider: Literal["gemini", "bedrock"] = "gemini"
+    llm_fallback: Literal["gemini", "none"] = "gemini"
+    aws_bearer_token_bedrock: str = Field(default="", repr=False)
+    aws_region: str = "us-east-1"
+    # One model per role (tested on the account, see BEDROCK_AGENTS_HANDOFF.md).
+    bedrock_manager_model: str = "openai.gpt-oss-120b"  # tool loop and routing
+    bedrock_research_model: str = "nvidia.nemotron-super-3-120b"  # long-context research
+    bedrock_writer_model: str = "openai.gpt-oss-120b"  # posts, emails and editorial review
+    bedrock_fast_model: str = "nvidia.nemotron-nano-3-30b"  # intent, summaries, legacy router
+    bedrock_backup_model: str = "zai.glm-4.7-flash"  # tried before Gemini when a model fails
     # LangGraph checkpoints live in their OWN SQLite file, separate from app records.
     checkpoint_db_path: str = (PROJECT_ROOT / "data" / "checkpoints.db").as_posix()
     # Long-term memory (LangGraph store), also in its own SQLite file.
@@ -108,6 +127,23 @@ class Settings(BaseSettings):
         """Every configured Gemini key in order, without blanks or repeats."""
         keys = (self.google_api_key.strip(), *self.google_api_key_numbered)
         return tuple(dict.fromkeys(key for key in keys if key))
+
+    @property
+    def uses_bedrock(self) -> bool:
+        return self.llm_provider == "bedrock" and bool(self.aws_bearer_token_bedrock.strip())
+
+    @property
+    def gemini_backs_up(self) -> bool:
+        """Gemini is used: as the only provider, or as Bedrock's fallback."""
+        if not self.google_api_keys:
+            return False
+        return not self.uses_bedrock or self.llm_fallback == "gemini"
+
+    @property
+    def bedrock_base_url(self) -> str:
+        """Bedrock's OpenAI-compatible route. /v1 serves the open-weight models; Chat
+        Completions only (the Responses API works for gpt-oss alone)."""
+        return f"https://bedrock-mantle.{self.aws_region.strip() or 'us-east-1'}.api.aws/v1"
 
 
 @lru_cache

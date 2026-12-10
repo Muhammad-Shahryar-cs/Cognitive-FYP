@@ -56,6 +56,12 @@ class WorkflowRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     error: Mapped[str | None] = mapped_column(Text)
+    # The chat task that proposed this run (the Manager agent's plans), if any.
+    task_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), index=True
+    )
+    # When the run's outcome was posted to its chat. Set once, so a result is reported once.
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WorkflowStep(UUIDPrimaryKeyMixin, TimestampMixin, Base):
