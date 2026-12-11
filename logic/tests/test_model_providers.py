@@ -193,3 +193,56 @@ def test_bedrock_without_a_token_uses_gemini() -> None:
 def test_no_key_at_all_is_a_configuration_error() -> None:
     with pytest.raises(ConfigurationError):
         build_manager_model(make_settings(llm_provider="bedrock"))
+
+
+# ---------- how the SDK calls the model (live bug, 2026-12-10) ----------
+class KwargsModel(FakeModel):
+    """Records model_settings passed by keyword, as the Agents SDK runner does."""
+
+    async def get_response(self, *args: Any, **kwargs: Any) -> Any:
+        self.settings.append(kwargs["model_settings"])
+        if self.error is not None:
+            raise self.error
+        return f"answer from {self.name}"
+
+
+async def test_candidate_settings_merge_when_the_sdk_passes_keywords() -> None:
+    oss = KwargsModel("gpt-oss")
+    model = ChainModel(
+        [Candidate(BEDROCK, "gpt-oss", oss, ModelSettings(max_tokens=2000))],
+        ProviderHealth(clock=Clock()),
+    )
+    answer = await model.get_response(
+        system_instructions="system", input="hi",
+        model_settings=ModelSettings(temperature=0.2), tools=[], output_schema=None,
+        handoffs=[], tracing=None, previous_response_id=None, conversation_id=None, prompt=None,
+    )
+    assert answer == "answer from gpt-oss"
+    assert oss.settings[0].max_tokens == 2000 and oss.settings[0].temperature == 0.2
+
+
+async def test_a_busy_gemini_tries_the_next_key_then_waits_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from cognitive_mesh.agents.key_pool import KeyPool
+    from cognitive_mesh.manager import model as manager_model
+
+    pauses: list[float] = []
+
+    async def no_sleep(seconds: float) -> None:
+        pauses.append(seconds)
+
+    monkeypatch.setattr(manager_model.asyncio, "sleep", no_sleep)
+    busy = status_error(503, "This model is currently experiencing high demand")
+    first, second = FakeModel("key1", busy), FakeModel("key2", busy)
+    pool = KeyPool(2)
+    failover = FailoverModel([first, second], pool)
+
+    with pytest.raises(openai.APIStatusError):
+        await failover.get_response(*call_args())
+    assert len(first.settings) == 2 and len(second.settings) == 2  # two passes over both keys
+    assert pauses == [manager_model.BUSY_RETRY_SECONDS]
+    assert pool.order() == [0, 1]  # a busy model is not the key's fault: nothing rested
+
+    second.error = None
+    assert await failover.get_response(*call_args()) == "answer from key2"

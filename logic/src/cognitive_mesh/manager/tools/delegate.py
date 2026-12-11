@@ -54,9 +54,9 @@ async def start_child_task(context: ManagerContext, request: str, route: Route) 
 
 @function_tool
 async def start_linkedin_writer(ctx: Ctx, topic: str, research: bool) -> str:
-    """Ask the content team to write a LinkedIn post about a topic. It runs as its own task in
-    this chat and shows its draft for the user's approval. Use it when the user wants a post
-    written for them; for text the user wrote, use propose_linkedin_post.
+    """Ask the research team to research and write a LinkedIn post. It runs as its own task in
+    this chat and shows its draft for the user's approval. Use it only when the user explicitly
+    asks for a researched post; otherwise write the post yourself and save it with save_draft.
 
     Args:
         topic: What the post is about, in the user's words, with any constraints they gave.

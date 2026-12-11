@@ -22,6 +22,7 @@ from tests.test_gmail import MESSAGE, connect_gmail
 from tests.test_manager_agent import (
     ALICE,
     FAILED_REQUEST,
+    hand,
     manager_state,
     reply_step,
     say,
@@ -77,9 +78,12 @@ async def _plan_three_tasks(
 ) -> tuple[str, dict, dict]:
     await _connect_all(client, app, gateway)
     model.extend([
-        # The read and the independent calendar task go together; the row waits for the email.
+        hand("inbox", "read the latest email",
+             then="Calendar marks the 24th; Sheets adds the email"),
+        # Each specialist does its part and hands on in the same step.
         [function_call("read_emails", {"search": "in:inbox", "count": 1}, call_id="c1"),
-         _vacation_call()],
+         *hand("calendar", "mark 24 December as vacation", call_id="h2")],
+        [_vacation_call(), *hand("sheets", "add the email to Inbox log", call_id="h3")],
         [_row_call([EMAIL_ROW])],
         reply_step(READY, WAITING),
     ])
@@ -131,7 +135,9 @@ async def test_three_tasks_become_one_card_and_run_after_approval(
     assert reply.startswith("Done. Everything you approved has been completed:")
     assert "- Done: Create all-day: Vacation on 2099-12-24" in reply
     assert "- Done: Add 1 row(s) to Inbox log" in reply
-    assert (await manager_state(manager_app, chat)) is None  # the approved tasks are settled
+    settled = await manager_state(manager_app, chat)
+    assert settled is not None and settled["open_tasks"] == []  # the approved tasks are settled
+    assert settled["last_agent"] == "Sheets"
 
     await manager_app.state.runner.run_once()  # reported once, never twice
     assert await last_reply(mclient, chat) == reply
@@ -181,7 +187,9 @@ async def test_an_invented_cell_is_not_proposed(
 ) -> None:
     await _connect_all(mclient, manager_app, gateway)
     model.extend([
-        [function_call("read_emails", {"search": "in:inbox", "count": 1}, call_id="c1")],
+        hand("inbox"),
+        [function_call("read_emails", {"search": "in:inbox", "count": 1}, call_id="c1"),
+         *hand("sheets", call_id="h2")],
         [_row_call([["Boss wants the Q4 plan soon"]])],  # a paraphrase, not the email's words
         reply_step("I couldn't add a summary that isn't in the email.", []),
     ])
@@ -189,7 +197,7 @@ async def test_an_invented_cell_is_not_proposed(
 
     task = await say(mclient, manager_app, chat, "put my latest email in Inbox log")
 
-    told = str(model.calls[2].input)
+    told = str(model.calls[3].input)
     assert "Not prepared: cell 'Boss wants the Q4 plan soon' does not appear" in told
     assert await _runs(mclient, chat) == []
     assert await status(mclient, task) == "COMPLETED"
@@ -200,6 +208,7 @@ async def test_a_past_date_is_refused_by_the_calendar_service(
 ) -> None:
     await connect_calendar(mclient, manager_app)
     model.extend([
+        hand("calendar"),
         [function_call(
             "propose_calendar_event",
             {"title": "Vacation", "date": "2001-01-01", "all_day": True, "start_time": "",
@@ -212,7 +221,7 @@ async def test_a_past_date_is_refused_by_the_calendar_service(
 
     await say(mclient, manager_app, chat, "mark 1 jan 2001 as vacation")
 
-    assert "Not prepared: That date has already passed" in str(model.calls[1].input)
+    assert "Not prepared: That date has already passed" in str(model.calls[2].input)
     assert await _runs(mclient, chat) == []
 
 
@@ -221,6 +230,7 @@ async def test_proposing_the_same_change_twice_makes_one_step(
 ) -> None:
     await connect_calendar(mclient, manager_app)
     model.extend([
+        hand("calendar"),
         [_vacation_call("p1"), _vacation_call("p2")],
         reply_step(READY, WAITING[1:]),
     ])
@@ -238,7 +248,7 @@ async def test_a_retry_after_rejection_plans_again(
     chat, task, run = await _plan_three_tasks(mclient, manager_app, gateway, model)
     await mclient.post(f"/api/workflow-runs/{run['id']}/reject", headers=ALICE, json={})
     await manager_app.state.runner.run_once()
-    model.extend([[_vacation_call()], reply_step(READY, WAITING[1:])])
+    model.extend([hand("calendar"), [_vacation_call()], reply_step(READY, WAITING[1:])])
 
     retried = await mclient.post(f"/api/tasks/{task['id']}/retry", headers=ALICE)
     assert retried.status_code == 200

@@ -2,7 +2,9 @@
 
     stored turn      recovery replays the stored reply (and its still-open run): no model call
     cancel word      with open tasks, drops them in code; stopping never depends on a model
-    Manager turn     the model reads, plans and replies; its open tasks are saved for the chat
+    team turn        the Manager understands the message and hands it through specialists
+                     (Writer -> Publisher, Inbox -> Sheets, ...); open tasks, drafts and the
+                     last agent are saved for the chat
     plan             proposed changes become ONE signed workflow run, shown as one card
     unavailable      returns None, and the caller uses the legacy router for this message
 """
@@ -71,6 +73,12 @@ def _stored(
         ],
         "plan": [step.to_dict() for step in outcome.plan.steps] if outcome else [],
         "model_calls": outcome.model_calls if outcome else 0,
+        "team": [
+            {"from": h.source, "to": h.target, "intent": h.brief.intent,
+             "part": h.brief.your_part}
+            for h in (outcome.handoffs if outcome else ())
+        ],
+        "answered_by": outcome.last_agent if outcome else "",
         "run_id": str(run_id) if run_id else None,
     }
 
@@ -153,6 +161,8 @@ async def handle(
         context.provenance.add("memory", "saved fact", fact)
     for name, address in contacts.items():
         context.provenance.add("memory", "saved contact", f"{name} {address}")
+    for draft in state.drafts:
+        context.provenance.add("draft", f"{draft.platform} draft", draft.text)
 
     try:
         outcome = await service.run(context, history.as_input(earlier, task.request))

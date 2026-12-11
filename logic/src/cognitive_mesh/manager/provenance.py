@@ -4,20 +4,24 @@ Sources:
     user    the user's own messages in this chat (the current one and earlier ones)
     read    a read tool's result in THIS turn (an email, an event, a sheet, a page)
     memory  facts and contacts the user explicitly asked the app to remember
+    draft   post text the Writer agent saved with save_draft (this turn or earlier in the chat)
 
 The user decided (2026-12-06) that read results may fill another app's write, because the
-approval card shows the exact values. Some fields stay stricter: email recipients and published
-post text must come from the user or memory, never from read content (see STRICT_SOURCES).
+approval card shows the exact values. Some fields stay stricter: email recipients must come from
+the user or memory, never from read content (see STRICT_SOURCES). Published post text must be
+the user's own words or a draft the Writer saved (POST_SOURCES); the card shows it word for word.
 """
 
 import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-Source = Literal["user", "read", "memory"]
-ANY_SOURCE: frozenset[Source] = frozenset({"user", "read", "memory"})
-# Who receives something, and what gets published, can never come from outside content.
+Source = Literal["user", "read", "memory", "draft"]
+ANY_SOURCE: frozenset[Source] = frozenset({"user", "read", "memory", "draft"})
+# Who receives something can never come from outside content.
 STRICT_SOURCES: frozenset[Source] = frozenset({"user", "memory"})
+# What gets published: the user's own words, or a draft the Writer saved for the approval card.
+POST_SOURCES: frozenset[Source] = frozenset({"user", "draft"})
 _SPACE = re.compile(r"\s+")
 
 

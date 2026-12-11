@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from cognitive_mesh.db import Database
 from cognitive_mesh.db.base import utcnow
 from cognitive_mesh.manager.plan import PLAYBOOK, PlanDraft
-from cognitive_mesh.manager.state import ManagerState, load_state, save_state
+from cognitive_mesh.manager.state import load_state, save_state
 from cognitive_mesh.models import (
     Chat,
     MessageRole,
@@ -129,7 +129,8 @@ async def _forget_approved_tasks(session: AsyncSession, task: Task) -> None:
     state = await load_state(session, task.workspace_id, task.chat_id)
     remaining = [t for t in state.open_tasks if t.status != "waiting_for_approval"]
     if len(remaining) != len(state.open_tasks):
-        await save_state(session, task.workspace_id, task.chat_id, ManagerState(open_tasks=remaining))
+        settled = state.model_copy(update={"open_tasks": remaining})  # drafts are kept
+        await save_state(session, task.workspace_id, task.chat_id, settled)
 
 
 async def _report(session: AsyncSession, run: WorkflowRun, task: Task) -> bool:

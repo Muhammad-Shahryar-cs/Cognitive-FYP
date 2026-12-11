@@ -1,4 +1,5 @@
-"""What one Manager turn may see and use. Passed to every tool as the SDK run context.
+"""What one turn of the agent team may see and use. Passed to every tool and handoff as the
+SDK run context, and shared by every agent the turn passes through.
 
 The model never sees this object. Tools read the tenant and gateway from here, so a tool call
 cannot name another workspace, user or connection.
@@ -11,7 +12,7 @@ from cognitive_mesh.db import Database
 from cognitive_mesh.integrations.gateway import IntegrationGateway
 from cognitive_mesh.manager.plan import PlanDraft
 from cognitive_mesh.manager.provenance import Provenance
-from cognitive_mesh.manager.state import ManagerState, OpenTask
+from cognitive_mesh.manager.state import Draft, ManagerState, OpenTask
 from cognitive_mesh.services.active_items import ActiveItems
 from cognitive_mesh.services.long_term_memory import LongTermMemory
 
@@ -24,6 +25,24 @@ class ReadRecord:
     app: str
     ok: bool
     note: str = ""
+
+
+@dataclass(frozen=True)
+class Brief:
+    """What one agent asked the next to do. The receiving agent sees it in its instructions."""
+
+    intent: str  # what the user wants overall, in clear words
+    your_part: str  # what the receiving agent must do
+    then: str = ""  # later steps and who does them
+
+
+@dataclass(frozen=True)
+class HandoffRecord:
+    """One handoff in this turn, for the audit trail and the task card."""
+
+    source: str
+    target: str
+    brief: Brief
 
 
 @dataclass(frozen=True)
@@ -52,6 +71,13 @@ class ManagerContext:
     # Emails returned by read_emails in this turn, by id. Forward and trash can only target these.
     seen_emails: dict[str, dict[str, str]] = field(default_factory=dict)
     reply: ManagerReply | None = None
+    brief: Brief | None = None  # the latest brief, for the agent that received it
+    handoffs: list[HandoffRecord] = field(default_factory=list)
+    drafts: list[Draft] = field(default_factory=list)  # saved by the Writer in this turn
+
+    def visits(self, agent: str) -> int:
+        """How many times this turn has already been handed to `agent`."""
+        return sum(1 for record in self.handoffs if record.target == agent)
 
     def is_connected(self, toolkit: str) -> bool:
         return toolkit in self.connected

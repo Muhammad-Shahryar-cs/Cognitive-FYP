@@ -1,8 +1,8 @@
-"""Publishing propose tools: Facebook, Instagram and LinkedIn posts in the user's own words.
+"""The Publisher's propose tools: Facebook, Instagram and LinkedIn posts, for approval.
 
-Anything published must be text the user wrote, so these tools accept only text found in the
-user's messages, never text from a read or text the Manager wrote. For a LinkedIn post the team
-should write, use start_linkedin_writer (manager/tools/delegate.py).
+Published text must be the user's own words or a draft the Writer saved with save_draft
+(POST_SOURCES), never text from a read (an email, a page) and never text an agent made up on
+the spot. The approval card shows the exact text and says where it came from.
 """
 
 from agents import FunctionTool, RunContextWrapper, function_tool
@@ -11,24 +11,35 @@ from cognitive_mesh.integrations import facebook, instagram, linkedin
 from cognitive_mesh.integrations.gateway import IntegrationUnavailableError, ToolExecutionError
 from cognitive_mesh.manager.context import ManagerContext
 from cognitive_mesh.manager.plan import ProposalError
-from cognitive_mesh.manager.provenance import Source, UngroundedValueError
+from cognitive_mesh.manager.provenance import POST_SOURCES, Evidence, UngroundedValueError
 from cognitive_mesh.manager.tools.common import not_connected, not_prepared, queued
 from cognitive_mesh.services import social_actions
 from cognitive_mesh.workflows.social_commands import SocialPost
 
 Ctx = RunContextWrapper[ManagerContext]
-USER_ONLY: frozenset[Source] = frozenset({"user"})
+NOT_GROUNDED = (
+    "Published text must be the user's own words or a draft the Writer saved with save_draft. "
+    "Copy it exactly, or hand the post to the Writer."
+)
 _PLATFORMS = {"facebook": facebook.TOOLKIT, "instagram": instagram.TOOLKIT}
 _NAMES = {facebook.TOOLKIT: "Facebook", instagram.TOOLKIT: "Instagram"}
 
 
+def text_origin(evidence: Evidence | None) -> tuple[tuple[str, str], ...]:
+    """The card's note on where the post text came from."""
+    if evidence is not None and evidence.source == "draft":
+        return (("text", "written by the Writer agent; review it before approving"),)
+    return (("text", "the user's own words"),)
+
+
 @function_tool
 async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str) -> str:
-    """Prepare a Facebook Page or Instagram post with the user's exact text, for approval.
+    """Prepare a Facebook Page or Instagram post for approval.
 
     Args:
         platform: "facebook" or "instagram".
-        text: The post text, copied exactly from the user's message. Never write or change it.
+        text: The post text, copied exactly from the user's message or from the Writer's saved
+            draft. Never write or change it yourself.
         image_url: An https image link the user gave, or empty. Instagram needs one.
     """
     context = ctx.context
@@ -40,11 +51,12 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
     body, link = text.strip(), image_url.strip()
     if toolkit == instagram.TOOLKIT and not link:
         return not_prepared("Instagram needs an image link. Ask the user for one.")
+    origin = None
     try:
         if body:
-            context.provenance.require("post text", body, USER_ONLY)
+            origin = context.provenance.require("post text", body, POST_SOURCES)
         if link:
-            context.provenance.require("image_url", link, USER_ONLY)
+            context.provenance.require("image_url", link, frozenset({"user"}))
         prepared = await social_actions.prepare_post(
             context.gateway, context.user_id,
             SocialPost(platform=toolkit, text=body or None, image_url=link or None),
@@ -52,10 +64,10 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
         step = context.plan.add(
             action_type=prepared.action_type, payload=prepared.payload,
             summary=f"Post on {_NAMES[toolkit]}: {body[:80]}",
-            evidence=(("text", "the user's own words"),),
+            evidence=text_origin(origin),
         )
     except UngroundedValueError as exc:
-        return not_prepared(f"{exc} Published text must be the user's own words.")
+        return not_prepared(f"{exc} {NOT_GROUNDED}")
     except social_actions.SocialStop as exc:
         return not_prepared(str(exc))
     except (ProposalError, ValueError) as exc:
@@ -67,11 +79,11 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
 
 @function_tool
 async def propose_linkedin_post(ctx: Ctx, text: str) -> str:
-    """Prepare a LinkedIn post with text the user wrote, exactly as written, for approval.
-    If the user wants the team to write the post, use start_linkedin_writer instead.
+    """Prepare a LinkedIn post for approval, with the text exactly as written.
 
     Args:
-        text: The post text, copied exactly from the user's message.
+        text: The post text, copied exactly from the user's message or from the Writer's saved
+            draft. Never write or change it yourself.
     """
     context = ctx.context
     if not context.is_connected(linkedin.TOOLKIT):
@@ -80,7 +92,7 @@ async def propose_linkedin_post(ctx: Ctx, text: str) -> str:
     if not body:
         return not_prepared("the post text is empty.")
     try:
-        context.provenance.require("post text", body, USER_ONLY)
+        origin = context.provenance.require("post text", body, POST_SOURCES)
         info = await context.gateway.execute_read_only(
             user_id=context.user_id, toolkit_slug=linkedin.TOOLKIT,
             tool_slug="LINKEDIN_GET_MY_INFO", arguments={},
@@ -94,10 +106,10 @@ async def propose_linkedin_post(ctx: Ctx, text: str) -> str:
         step = context.plan.add(
             action_type=linkedin.ACTION_TYPE, payload=payload,
             summary=f"Post on LinkedIn: {body[:80]}",
-            evidence=(("text", "the user's own words"),),
+            evidence=text_origin(origin),
         )
     except UngroundedValueError as exc:
-        return not_prepared(f"{exc} Published text must be the user's own words.")
+        return not_prepared(f"{exc} {NOT_GROUNDED}")
     except (IntegrationUnavailableError, ToolExecutionError):
         return "LinkedIn is unavailable right now. Nothing was prepared."
     except (ProposalError, ValueError) as exc:
