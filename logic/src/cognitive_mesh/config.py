@@ -86,8 +86,8 @@ class Settings(BaseSettings):
     # "agents": the OpenAI Agents SDK Manager (tool loop, multi-task); legacy is its fallback.
     manager_engine: Literal["legacy", "agents"] = "legacy"
     manager_model: str = ""  # empty means llm_model
-    manager_max_turns: int = 6  # model calls per message, at most
-    manager_timeout_seconds: float = 90.0
+    manager_max_turns: int = 10  # model calls per message across the agent team, at most
+    manager_timeout_seconds: float = 180.0  # a team turn makes several model calls
     # --- Model provider ---
     # "bedrock": every agent uses Amazon Bedrock models first (OpenAI-compatible Mantle route).
     # "gemini": Gemini only, as before. LLM_FALLBACK=gemini moves a failed Bedrock call to Gemini.

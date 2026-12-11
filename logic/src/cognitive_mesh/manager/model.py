@@ -8,6 +8,7 @@ handling is raised, not hidden. Gemini's key pool is shared with the LangChain m
 (`shared_key_pool`), so a key that runs out for one agent is rested for all of them.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
@@ -53,6 +54,16 @@ def key_cooldown_seconds(exc: BaseException) -> float | None:
     return None  # 5xx, network and schema errors are not caused by the key
 
 
+BUSY_RETRY_SECONDS = 3.0  # one pause before trying every key again when the model is busy
+
+
+def is_busy(exc: BaseException) -> bool:
+    """A temporary server-side error ("high demand", 5xx, network): worth trying again."""
+    if isinstance(exc, (openai.APIConnectionError, openai.APITimeoutError)):
+        return True
+    return isinstance(exc, openai.APIStatusError) and exc.status_code in (500, 502, 503, 504)
+
+
 class FailoverModel(Model):
     """Tries each key's model in the pool's order. A stream switches keys only before its
     first event, so a reply is never spliced from two attempts."""
@@ -72,17 +83,31 @@ class FailoverModel(Model):
         return True
 
     async def get_response(self, *args: Any, **kwargs: Any) -> Any:
+        """Every key in order. A busy model ("high demand", 5xx) moves to the next key without
+        resting it; if no key answered and one was busy, one short pause and one more pass."""
         last: BaseException | None = None
-        for index in self._pool.order():
-            try:
-                response = await self._models[index].get_response(*args, **kwargs)
-            except Exception as exc:
-                if not self._fail_over(index, exc):
-                    raise
-                last = exc
-                continue
-            self._pool.succeeded(index)
-            return response
+        for attempt in range(2):
+            if attempt:
+                logger.warning("Gemini is busy on every key; trying again in %.0fs",
+                               BUSY_RETRY_SECONDS)
+                await asyncio.sleep(BUSY_RETRY_SECONDS)
+            saw_busy = False
+            for index in self._pool.order():
+                try:
+                    response = await self._models[index].get_response(*args, **kwargs)
+                except Exception as exc:
+                    if is_busy(exc):
+                        saw_busy = True
+                        logger.warning("Manager key #%d: model busy (%s)", index + 1,
+                                       type(exc).__name__)
+                    elif not self._fail_over(index, exc):
+                        raise
+                    last = exc
+                    continue
+                self._pool.succeeded(index)
+                return response
+            if not saw_busy:
+                break
         assert last is not None
         raise last
 
@@ -154,11 +179,19 @@ class ChainModel(Model):
         return isinstance(exc, (openai.APIStatusError, openai.APIConnectionError))
 
     @staticmethod
-    def _settings(candidate: Candidate, args: tuple[Any, ...]) -> tuple[Any, ...]:
+    def _call(
+        candidate: Candidate, args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> tuple[tuple[Any, ...], dict[str, Any]]:
+        """The call's arguments with this candidate's settings merged in. The SDK may pass
+        model_settings by position (third) or by keyword, depending on its version."""
         if candidate.settings is None:
-            return args
-        base: ModelSettings = args[2]
-        return (*args[:2], base.resolve(candidate.settings), *args[3:])
+            return args, kwargs
+        if "model_settings" in kwargs:
+            base: ModelSettings = kwargs["model_settings"]
+            return args, {**kwargs, "model_settings": base.resolve(candidate.settings)}
+        if len(args) > 2:
+            return (*args[:2], args[2].resolve(candidate.settings), *args[3:]), kwargs
+        return args, kwargs
 
     async def get_response(self, *args: Any, **kwargs: Any) -> Any:
         order = self._order()
@@ -166,9 +199,8 @@ class ChainModel(Model):
             if self._rested_during_call(candidate, position, order):
                 continue
             try:
-                response = await candidate.model.get_response(
-                    *self._settings(candidate, args), **kwargs
-                )
+                call_args, call_kwargs = self._call(candidate, args, kwargs)
+                response = await candidate.model.get_response(*call_args, **call_kwargs)
             except Exception as exc:
                 if not self._move_on(candidate, exc, position == len(order) - 1):
                     raise
@@ -185,7 +217,8 @@ class ChainModel(Model):
                 continue
             started = False
             try:
-                stream = candidate.model.stream_response(*self._settings(candidate, args), **kwargs)
+                call_args, call_kwargs = self._call(candidate, args, kwargs)
+                stream = candidate.model.stream_response(*call_args, **call_kwargs)
                 async for event in stream:
                     started = True
                     yield event

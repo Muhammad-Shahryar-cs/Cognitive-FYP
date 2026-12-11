@@ -168,7 +168,8 @@ def route_label(data: dict[str, Any] | None) -> str | None:
     if not data:
         return None
     if data.get("engine") == "agents":  # stored by manager/front_door.py
-        return "Manager agent"
+        path = ["Manager", *(str(step.get("to", "")) for step in data.get("team") or [])]
+        return " → ".join(name for name in path if name) if len(path) > 1 else "Manager agent"
     action = data.get("action")
     if action == "calendar" and data.get("calendar"):
         return _CALENDAR_LABELS.get(data["calendar"]["kind"])

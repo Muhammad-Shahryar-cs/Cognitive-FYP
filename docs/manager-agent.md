@@ -3,6 +3,46 @@
 Written 2026-12-06 for whoever continues this work. Branch `restructure/logic`; nothing is
 committed yet.
 
+## Agent team (2026-12-10, branch `feature/agent-team`)
+
+The single Manager with 23 tools is now a **team** built with Agents SDK handoffs. Each agent
+owns one job; the Manager is still the first door for every message.
+
+```
+user message ─► Manager ──hand_to_*──► specialist ──hand_to_*──► specialist ... ─► reply_to_user
+                (understands intent,     Inbox · Calendar · Sheets · CRM · Notion ·
+                 answers small talk,     Writer · Publisher
+                 asks one question
+                 only when unclear)
+```
+
+- **Manager** (`recall_memory`, `remember_fact`): reads the message with the recent chat, the
+  open tasks, the saved drafts and who replied last, works out the intent and every task in
+  it, then answers itself or hands the FIRST step to a specialist with a brief
+  (`intent`, `your_part`, `then`).
+- **Specialists** own their app's read and propose tools (`tools/__init__.py: TEAM_TOOLS`).
+  Each can hand to every other specialist, so "add my latest email to my sheet and mark the
+  24th off" runs Manager → Inbox → Calendar → Sheets. A tool call and a handoff can share one
+  model step, which keeps the call count low.
+- **Writer** writes post text and saves it with `save_draft`; **Publisher** proposes posts.
+  "Write a post and put it on Facebook" runs Manager → Writer → Publisher in one message.
+- Every agent receives the whole conversation (`nest_handoff_history=False`) and its brief
+  in its instructions. One context is shared, so reads, provenance and the plan carry across
+  handoffs, and everything proposed is still **one** approval card.
+- Loop guard: the same agent can receive a turn at most twice (`MAX_VISITS`); a turn has at
+  most `MANAGER_MAX_TURNS` (default 10) model calls across the team.
+- Chat state (`chat_memories.manager_state`) now also keeps the last 3 drafts and the last
+  agent, so "yes, post it" or "make it shorter" in the next message works.
+- The task card shows the route, for example "Manager → Writer → Publisher"
+  (`resolved_route.team`, `answered_by`).
+
+**Rule change (user request, 2026-12-10):** published post text may now be the user's own
+words **or a draft the Writer saved** (`POST_SOURCES`). Read content (emails, pages) still
+can't be published, the Publisher can't alter a draft, and the card marks Writer text as
+"written by the Writer agent; review it before approving". Recipients stay strict.
+
+Tests: `logic/tests/test_manager_team.py`; the older manager tests now script the handoffs.
+
 ## What it is
 
 With `MANAGER_ENGINE=agents`, every chat message goes first to one Agents SDK agent on Gemini.
