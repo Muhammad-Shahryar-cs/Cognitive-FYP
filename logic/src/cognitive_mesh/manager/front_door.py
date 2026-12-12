@@ -22,6 +22,7 @@ from cognitive_mesh.manager import history, runs
 from cognitive_mesh.manager.agent import PROMPT_VERSION
 from cognitive_mesh.manager.context import ManagerContext, ReadRecord
 from cognitive_mesh.manager.plan import PlanDraft
+from cognitive_mesh.manager.progress import ProgressSink
 from cognitive_mesh.manager.service import ManagerOutcome, ManagerService, ManagerUnavailableError
 from cognitive_mesh.manager.state import ManagerState, load_state, save_state
 from cognitive_mesh.models import ConnectionStatus, IntegrationConnection, MessageRole, Task
@@ -110,6 +111,7 @@ async def handle(
     memory: LongTermMemory,
     service: ManagerService | None,
     signer: ApprovalSigner | None = None,
+    progress: ProgressSink | None = None,
 ) -> FrontDoorResult | None:
     """The Manager's answer to this task, or None to use the legacy router."""
     if is_manager_route(task.resolved_route):
@@ -152,6 +154,7 @@ async def handle(
         briefing=history.briefing(
             summary=summary, facts=facts, active=active.describe(), open_tasks=state.describe()
         ),
+        progress=progress,
     )
     context.provenance.add("user", "this message", task.request)
     for message in earlier:

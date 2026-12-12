@@ -230,3 +230,34 @@ async def test_save_draft_needs_a_known_platform(
     assert await manager_state(manager_app, chat) == {
         "open_tasks": [], "drafts": [], "last_agent": "Writer",
     }
+
+
+# ---------- live progress for the UI ----------
+async def test_each_step_of_the_turn_is_recorded_for_the_ui(
+    mclient: httpx.AsyncClient, manager_app: FastAPI, gateway: FakeGateway, model: ScriptedModel
+) -> None:
+    await connect_social(mclient, manager_app, "facebook", FB_SCOPES)
+    gateway.facebook_pages = [PAGE]
+    model.extend([
+        hand("writer", "Write a Facebook post about the new office"),
+        [save("facebook", FB_DRAFT), *hand("publisher", "Post the draft on Facebook", "h2")],
+        [function_call("propose_social_post",
+                       {"platform": "facebook", "text": FB_DRAFT, "image_url": ""},
+                       call_id="p1")],
+        reply_step("Ready for your approval.", []),
+    ])
+    chat = await new_chat(mclient)
+    task = await say(mclient, manager_app, chat, "write a fb post about our new office and post it")
+
+    events = (await mclient.get(f"/api/tasks/{task['id']}/events", headers=ALICE)).json()
+    steps = [(e["detail"]["agent"], e["detail"]["kind"], e["detail"]["text"])
+             for e in events if e["event"] == "team.step"]
+    assert steps == [
+        ("Manager", "thinking", "Understanding your request"),
+        ("Writer", "handoff", "Write a Facebook post about the new office"),
+        ("Writer", "tool", "Saving the draft"),
+        ("Publisher", "handoff", "Post the draft on Facebook"),
+        ("Publisher", "tool", "Preparing the post for your approval"),
+        ("Publisher", "tool", "Writing the reply"),
+    ]
+    assert FB_DRAFT not in json.dumps(steps)  # steps never carry content
