@@ -1,5 +1,5 @@
 # ============================================================
-# Cognitive Mesh — root .gitignore (covers visual/ and logic/)
+# Cognitive Mesh — root .gitignore (covers visual/, logic/ and mobile/)
 # ============================================================
 
 # ---------- Secrets / environment ----------
@@ -9,6 +9,11 @@
 !.env.example
 *.pem
 *.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
 
 # ---------- OS / editors ----------
 .DS_Store
@@ -43,6 +48,18 @@ yarn-error.log*
 # Locally installed agent skills (restorable from visual/skills-lock.json)
 .agents/
 
+# ---------- Mobile: mobile/ (Expo / React Native) ----------
+# mobile/cognition/.gitignore has the full Expo list; these are a safety net.
+.expo/
+.expo-shared/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+.kotlin/
+mobile/*/ios/
+mobile/*/android/
+.eslintcache
+
 # ---------- Backend: logic/ (Python / uv) ----------
 .venv/
 __pycache__/
@@ -67,5 +84,13 @@ logic/data/
 *.log
 logs/
 
+# ---------- Claude Code ----------
 # Locally installed agent skills (restorable from skills-lock.json)
 .claude/skills/
+# Personal Claude settings (shared settings.json stays tracked)
+**/.claude/settings.local.json
+
+# ---------- Private working notes ----------
+currentcommand.txt
+workinginstruction*.txt
+workinginstruction,txt

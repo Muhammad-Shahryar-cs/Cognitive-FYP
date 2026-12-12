@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LogoMark } from "@/components/brand/logo";
+import { AgentActivity } from "@/components/command/agent-activity";
 import { ApprovalCard } from "@/components/command/approval-card";
 import { AutoRefresh } from "@/components/command/auto-refresh";
 import { CommandComposer } from "@/components/command/command-composer";
@@ -23,6 +24,8 @@ import {
   type Chat,
 } from "@/lib/command";
 import { listConnectors } from "@/lib/connectors";
+import { getActivity } from "@/lib/activity";
+import type { Activity } from "@/lib/activity-types";
 import { ApiError } from "@/lib/api";
 import { EXAMPLES } from "@/lib/examples";
 import { getOnboarding, requireOnboarded } from "@/lib/onboarding";
@@ -81,11 +84,18 @@ async function ChatView({ chatId }: { chatId: string }) {
     throw e;
   }
   const { chat, messages, tasks } = detail;
-  const [drafts, publications, runs] = await Promise.all([
+  const [drafts, publications, runs, activities] = await Promise.all([
     Promise.all(tasks.map((t) => getDrafts(t.id))),
     Promise.all(tasks.map((t) => getPublications(t.id))),
     getChatRuns(chat.id).catch(() => []),
+    Promise.all(tasks.map((t) => getActivity(t.id).catch(() => null))),
   ]);
+  // What the AI team did (or is doing) for each message, shown under the message.
+  const activityByTask = new Map<string, Activity>();
+  activities.forEach((a) => a && activityByTask.set(a.task_id, a));
+  // A message whose task has no user message (a child task) shows its steps at the end.
+  const shown = new Set(messages.filter((m) => m.role === "user").map((m) => m.task_id));
+  const unattached = tasks.filter((t) => !shown.has(t.id) && activityByTask.has(t.id));
   // The Manager's plans: one card per run that is waiting for approval.
   const plans = runs.filter((r) => r.status === "AWAITING_APPROVAL").reverse();
   const awaiting = tasks.filter((t) => t.status === "AWAITING_APPROVAL");
@@ -99,15 +109,18 @@ async function ChatView({ chatId }: { chatId: string }) {
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section aria-label="Conversation" className="flex min-w-0 flex-col gap-5">
-        <h1 className="heading text-2xl">{chat.title}</h1>
+        {/* The title stays for screen readers and the tab; the chat list already shows it. */}
+        <h1 className="sr-only">{chat.title}</h1>
         <ol className="flex flex-col gap-4">
           {messages.map((m) =>
             m.role === "user" ? (
-              <li
-                key={m.id}
-                className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-indigo px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-white"
-              >
-                {m.content}
+              <li key={m.id} className="flex flex-col gap-3">
+                <p className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-indigo px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-white">
+                  {m.content}
+                </p>
+                {m.task_id && activityByTask.has(m.task_id) && (
+                  <AgentActivity initial={activityByTask.get(m.task_id)!} />
+                )}
               </li>
             ) : (
               <li key={m.id} className="flex max-w-[90%] items-start gap-3 self-start">
@@ -120,6 +133,11 @@ async function ChatView({ chatId }: { chatId: string }) {
               </li>
             ),
           )}
+          {unattached.map((t) => (
+            <li key={t.id} className="flex flex-col">
+              <AgentActivity initial={activityByTask.get(t.id)!} />
+            </li>
+          ))}
         </ol>
         {plans.map((run) => (
           <PlanCard key={run.id} run={run} />
@@ -167,7 +185,8 @@ async function ChatView({ chatId }: { chatId: string }) {
           </div>
         )}
       </aside>
-      <AutoRefresh active={working} />
+      {/* Live steps refresh the page as they arrive; this is only a slow safety net. */}
+      <AutoRefresh active={working} intervalMs={10000} />
     </div>
   );
 }

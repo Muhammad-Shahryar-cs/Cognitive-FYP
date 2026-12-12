@@ -6,7 +6,9 @@ cannot name another workspace, user or connection.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from cognitive_mesh.db import Database
 from cognitive_mesh.integrations.gateway import IntegrationGateway
@@ -74,6 +76,8 @@ class ManagerContext:
     brief: Brief | None = None  # the latest brief, for the agent that received it
     handoffs: list[HandoffRecord] = field(default_factory=list)
     drafts: list[Draft] = field(default_factory=list)  # saved by the Writer in this turn
+    # Records live steps for the UI (manager/progress.py); None in tests and dry runs.
+    progress: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
 
     def visits(self, agent: str) -> int:
         """How many times this turn has already been handed to `agent`."""

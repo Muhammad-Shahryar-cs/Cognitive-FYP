@@ -15,6 +15,7 @@ from cognitive_mesh.manager.agent import build_manager_agent
 from cognitive_mesh.manager.context import HandoffRecord, ManagerContext, ReadRecord
 from cognitive_mesh.manager.model import build_manager_model
 from cognitive_mesh.manager.plan import PlanDraft
+from cognitive_mesh.manager.progress import TeamProgress
 from cognitive_mesh.manager.state import ManagerState
 from cognitive_mesh.services.errors import ConfigurationError
 
@@ -66,6 +67,7 @@ class ManagerService:
                     context=context,
                     max_turns=self._max_turns,
                     run_config=RUN_CONFIG,
+                    hooks=TeamProgress(context.progress),
                 ),
                 self._timeout,
             )

@@ -46,9 +46,12 @@ def build_routing_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
         # the legacy path; everything else goes to the Manager first when it is enabled.
         manager_task = front_door.is_manager_route(task.resolved_route)
         if manager_task or (deps.manager is not None and not task.resolved_route):
+            async def progress(name: str, detail: dict) -> None:
+                await event(state, name, "manager", detail)
+
             answered = await front_door.handle(
                 task, db=db, gateway=deps.gateway, memory=deps.memory, service=deps.manager,
-                signer=deps.signer,
+                signer=deps.signer, progress=progress,
             )
             if answered is not None:
                 await event(
