@@ -33,8 +33,8 @@ export function AuthShell({ heading, intro, points, children }: Props) {
       <aside className="relative hidden overflow-hidden bg-ink text-paper lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="pointer-events-none absolute -top-[12%] -right-[18%] aspect-square w-[95%]">
           <Orb
-            colors={["#4f46e5", "#ff6b4a", "#2a2477"]}
-            backgroundColor="#16161d"
+            colors={["#426b56", "#b58a52", "#20352d"]}
+            backgroundColor="#20352d"
             size={0.85}
             glow={1.2}
             speed={0.7}
@@ -51,7 +51,7 @@ export function AuthShell({ heading, intro, points, children }: Props) {
           <ol className="mt-8 flex flex-col gap-3">
             {points.map((p, i) => (
               <li key={p} className="flex items-baseline gap-3 text-paper/85">
-                <span className="font-serif text-xl text-coral italic">{i + 1}</span>
+                <span className="font-serif text-xl text-attention italic">{i + 1}</span>
                 {p}
               </li>
             ))}
@@ -66,13 +66,13 @@ export function AuthShell({ heading, intro, points, children }: Props) {
 export const authAppearance = {
   elements: {
     rootBox: "w-full max-w-[400px]",
-    cardBox: "w-full rounded-2xl border border-border shadow-[0_24px_60px_-34px_rgba(55,48,163,0.45)]",
+    cardBox: "w-full rounded-2xl border border-border shadow-[0_24px_60px_-34px_rgba(32,53,45,0.45)]",
     card: "bg-card",
     headerTitle: "text-2xl font-semibold tracking-tight",
     headerSubtitle: "text-muted-foreground",
     socialButtonsBlockButton: "h-11 rounded-xl border-border bg-background hover:bg-muted",
     formFieldInput: "h-11 rounded-xl border! border-input! bg-background shadow-none",
-    formButtonPrimary: "h-11 rounded-xl bg-primary text-[15px] hover:bg-indigo-deep shadow-none",
+    formButtonPrimary: "h-11 rounded-xl bg-primary text-[15px] hover:bg-brand-deep shadow-none",
     footer: "bg-transparent",
   },
 };

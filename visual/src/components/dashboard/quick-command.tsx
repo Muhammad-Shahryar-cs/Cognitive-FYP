@@ -19,7 +19,7 @@ export function QuickCommand({ examples }: { examples: string[] }) {
       <form
         ref={form}
         action={action}
-        className="group rounded-2xl border bg-card p-2 shadow-[0_1px_0_rgba(22,22,29,0.03),0_18px_40px_-28px_rgba(55,48,163,0.45)] transition-colors focus-within:border-indigo/50"
+        className="group rounded-2xl border bg-card p-2 shadow-[0_1px_0_rgba(32,53,45,0.03),0_18px_40px_-28px_rgba(32,53,45,0.45)] transition-colors focus-within:border-brand/50"
       >
         <label htmlFor="quick-command" className="sr-only">
           Tell your AI employees what to do
@@ -48,14 +48,14 @@ export function QuickCommand({ examples }: { examples: string[] }) {
             type="submit"
             disabled={pending}
             aria-label="Send command"
-            className="flex size-9 items-center justify-center rounded-xl bg-indigo text-white transition-colors hover:bg-indigo-deep disabled:opacity-50"
+            className="flex size-9 items-center justify-center rounded-xl bg-brand text-white transition-colors hover:bg-brand-deep disabled:opacity-50"
           >
             <ArrowUp className="size-4" aria-hidden />
           </button>
         </div>
       </form>
       {state.error && (
-        <p role="alert" className="text-sm text-[#b23a1f]">
+        <p role="alert" className="text-sm text-danger-deep">
           {state.error}
         </p>
       )}
@@ -70,7 +70,7 @@ export function QuickCommand({ examples }: { examples: string[] }) {
                 box.current.focus();
               }
             }}
-            className="max-w-full truncate rounded-full border bg-background px-3 py-1 text-left text-sm text-muted-foreground transition-colors hover:border-indigo/40 hover:text-foreground"
+            className="max-w-full truncate rounded-full border bg-background px-3 py-1 text-left text-sm text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
           >
             {ex}
           </button>

@@ -47,13 +47,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           appearance={{
             theme: shadcn,
             variables: {
-              colorPrimary: "#4f46e5",
-              colorForeground: "#16161d",
-              colorMutedForeground: "#6b6b76",
+              colorPrimary: "#426b56",
+              colorForeground: "#20352d",
+              colorMutedForeground: "#56645c",
               colorBackground: "#ffffff",
               colorInput: "#ffffff",
-              colorBorder: "#dedbd4",
-              colorRing: "#4f46e5",
+              colorBorder: "#d3dbd4",
+              colorRing: "#426b56",
               fontFamily: "var(--font-geist-sans)",
               borderRadius: "0.75rem",
             },

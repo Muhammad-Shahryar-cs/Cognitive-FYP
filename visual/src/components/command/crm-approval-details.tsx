@@ -78,7 +78,7 @@ export function CrmApprovalDetails({
       )}
 
       {(payload.skipped ?? []).length > 0 && (
-        <div className="rounded-lg border border-amber-500/40 p-3 text-xs">
+        <div className="rounded-lg border border-warning/40 p-3 text-xs">
           <p className="font-medium">These details will not be saved:</p>
           <ul className="mt-1 list-disc pl-4 text-muted-foreground">
             {payload.skipped?.map((item) => (

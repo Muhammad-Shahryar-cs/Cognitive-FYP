@@ -74,16 +74,16 @@ const ease = [0.22, 1, 0.36, 1] as const;
 /** Chunky, tactile button: it sits on a darker edge and presses down when clicked. */
 function PressButton({
   className,
-  tone = "indigo",
+  tone = "brand",
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "indigo" | "plain" }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "brand" | "plain" }) {
   return (
     <button
       {...props}
       className={cn(
         "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-6 text-[15px] font-semibold transition-[transform,box-shadow,background-color] duration-100 active:translate-y-1 disabled:pointer-events-none disabled:opacity-45",
-        tone === "indigo"
-          ? "bg-indigo text-white shadow-[0_4px_0_var(--indigo-deep)] hover:bg-[#5a52ec] active:shadow-none"
+        tone === "brand"
+          ? "bg-brand text-white shadow-[0_4px_0_var(--brand-deep)] hover:bg-[#20352d] active:shadow-none"
           : "border-2 border-border bg-card text-ink shadow-[0_4px_0_var(--border)] hover:bg-muted active:shadow-none",
         className,
       )}
@@ -111,7 +111,7 @@ function Tile({
       className={cn(
         "relative flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition-[transform,box-shadow,border-color,background-color] duration-100 active:translate-y-1 active:shadow-none",
         selected
-          ? "border-indigo bg-indigo-wash shadow-[0_4px_0_var(--indigo)]"
+          ? "border-brand bg-brand-wash shadow-[0_4px_0_var(--brand)]"
           : "border-border bg-card shadow-[0_4px_0_var(--border)] hover:bg-muted/60",
       )}
     >
@@ -121,7 +121,7 @@ function Tile({
           aria-hidden
           className={cn(
             "ml-auto flex size-6 shrink-0 items-center justify-center rounded-lg border-2",
-            selected ? "border-indigo bg-indigo text-white" : "border-border",
+            selected ? "border-brand bg-brand text-white" : "border-border",
           )}
         >
           {selected && <Check className="size-4" strokeWidth={3} />}
@@ -206,10 +206,10 @@ export function OnboardingFlow({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
-          className="h-4 flex-1 overflow-hidden rounded-full bg-[#ecebe6]"
+          className="h-4 flex-1 overflow-hidden rounded-full bg-[#e2e9e3]"
         >
           <motion.div
-            className="relative h-full rounded-full bg-indigo"
+            className="relative h-full rounded-full bg-brand"
             initial={false}
             animate={{ width: `${Math.max(progress, 0.04) * 100}%` }}
             transition={{ type: "spring", stiffness: 140, damping: 22 }}
@@ -224,8 +224,8 @@ export function OnboardingFlow({
         <div className="flex items-center gap-4">
           <div className="relative size-20 shrink-0 overflow-hidden rounded-full bg-ink shadow-[0_4px_0_#000] sm:size-24">
             <Orb
-              colors={["#6d64ff", "#ff6b4a", "#2a2477"]}
-              backgroundColor="#16161d"
+              colors={["#8fb39b", "#b58a52", "#20352d"]}
+              backgroundColor="#20352d"
               size={0.86}
               glow={1.5}
               highlight={1.5}
@@ -264,7 +264,7 @@ export function OnboardingFlow({
               {step === "welcome" && (
                 <div className="flex flex-col gap-4">
                   <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">
-                    Let&apos;s set up <em className="text-indigo">your team.</em>
+                    Let&apos;s set up <em className="text-brand">your team.</em>
                   </h1>
                   <p className="max-w-lg text-lg text-muted-foreground">
                     Four quick questions, then you&apos;ll send your first command. Your AI
@@ -292,7 +292,7 @@ export function OnboardingFlow({
                     value={answers.workspace_name}
                     onChange={(e) => setAnswers({ ...answers, workspace_name: e.target.value })}
                     placeholder="For example, Northwind Studio"
-                    className="h-16 w-full rounded-2xl border-2 bg-card px-5 text-2xl font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground/60 focus:border-indigo"
+                    className="h-16 w-full rounded-2xl border-2 bg-card px-5 text-2xl font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground/60 focus:border-brand"
                   />
                   <p className="text-sm text-muted-foreground">
                     Usually your company or project name. You can change it later.
@@ -336,7 +336,7 @@ export function OnboardingFlow({
                         <span
                           className={cn(
                             "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                            on ? "bg-indigo text-white" : "bg-muted text-ink",
+                            on ? "bg-brand text-white" : "bg-muted text-ink",
                           )}
                         >
                           <Icon className="size-5" aria-hidden />
@@ -372,7 +372,7 @@ export function OnboardingFlow({
                         )}
                         <span className="flex-1 font-semibold">{a.name}</span>
                         {a.connected ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-mint-wash px-2.5 py-1 text-sm font-medium text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-success-wash px-2.5 py-1 text-sm font-medium text-success-deep">
                             <Check className="size-3.5" strokeWidth={3} aria-hidden /> Connected
                           </span>
                         ) : (
@@ -380,7 +380,7 @@ export function OnboardingFlow({
                             type="button"
                             disabled={pending}
                             onClick={() => connect(a.slug)}
-                            className="rounded-xl border-2 border-indigo px-3 py-1.5 text-sm font-semibold text-indigo hover:bg-indigo-wash disabled:opacity-50"
+                            className="rounded-xl border-2 border-brand px-3 py-1.5 text-sm font-semibold text-brand hover:bg-brand-wash disabled:opacity-50"
                           >
                             {connecting === a.slug ? "Opening…" : "Connect"}
                           </button>
@@ -401,12 +401,12 @@ export function OnboardingFlow({
                     initial={reduce ? false : { scale: 0.6, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: "spring", stiffness: 260, damping: 16 }}
-                    className="flex size-16 items-center justify-center rounded-full bg-mint text-white shadow-[0_4px_0_#0a8a60]"
+                    className="flex size-16 items-center justify-center rounded-full bg-success text-white shadow-[0_4px_0_#245c3b]"
                   >
                     <Check className="size-8" strokeWidth={3} aria-hidden />
                   </motion.div>
                   <h1 className="display text-[clamp(2.2rem,5.5vw,3.6rem)]">
-                    {name || "Your workspace"} is <em className="text-indigo">ready.</em>
+                    {name || "Your workspace"} is <em className="text-brand">ready.</em>
                   </h1>
                   <figure className="rounded-2xl border-2 bg-card p-5">
                     <figcaption className="text-sm text-muted-foreground">Try saying</figcaption>
@@ -422,7 +422,7 @@ export function OnboardingFlow({
         </div>
 
         {error && (
-          <p role="alert" className="mt-6 rounded-xl bg-coral-wash px-4 py-3 text-sm text-[#b23a1f]">
+          <p role="alert" className="mt-6 rounded-xl bg-danger-wash px-4 py-3 text-sm text-danger-deep">
             {error}
           </p>
         )}
@@ -464,7 +464,7 @@ export function OnboardingFlow({
           )}
           {step === "connect" && (
             <PressButton
-              tone={anyConnected ? "indigo" : "plain"}
+              tone={anyConnected ? "brand" : "plain"}
               disabled={pending}
               onClick={() => go("ready")}
             >

@@ -88,14 +88,14 @@ function Fingerprint() {
   return (
     <aside
       aria-label="Example approval"
-      className="relative rounded-2xl border bg-card p-5 shadow-[0_24px_60px_-30px_rgba(55,48,163,0.45)] sm:p-6"
+      className="relative rounded-2xl border bg-card p-5 shadow-[0_24px_60px_-30px_rgba(32,53,45,0.45)] sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 font-medium">
-          <FileCheck2 className="size-4 text-indigo" aria-hidden />
+          <FileCheck2 className="size-4 text-brand" aria-hidden />
           Add contact to HubSpot
         </p>
-        <span className="rounded-full bg-amber-wash px-2.5 py-0.5 text-xs font-medium text-amber-700">
+        <span className="rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-medium text-warning-deep">
           Waiting for you
         </span>
       </div>
@@ -138,12 +138,12 @@ export default function Home() {
         <section className="relative overflow-hidden">
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 -top-40 h-[640px] bg-[radial-gradient(60%_50%_at_75%_40%,rgba(79,70,229,0.10),transparent_70%),radial-gradient(40%_40%_at_90%_70%,rgba(255,107,74,0.10),transparent_70%)]"
+            className="pointer-events-none absolute inset-x-0 -top-40 h-[640px] bg-[radial-gradient(60%_50%_at_75%_40%,rgba(66,107,86,0.10),transparent_70%),radial-gradient(40%_40%_at_90%_70%,rgba(181,138,82,0.10),transparent_70%)]"
           />
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-6 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pt-16">
             <div className="flex flex-col gap-7">
               <h1 className="display text-[clamp(3.2rem,8vw,6.4rem)]">
-                AI employees that <em className="text-indigo">ask before</em> they act.
+                AI employees that <em className="text-brand">ask before</em> they act.
               </h1>
               <p className="max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
                 Tell Cognitive Mesh what you need in plain words. A specialist prepares the exact
@@ -152,7 +152,7 @@ export default function Home() {
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href="/sign-up"
-                  className="inline-flex h-12 items-center rounded-xl bg-primary px-5 font-medium text-primary-foreground shadow-[0_10px_24px_-10px_rgba(79,70,229,0.7)] transition-colors hover:bg-indigo-deep"
+                  className="inline-flex h-12 items-center rounded-xl bg-primary px-5 font-medium text-primary-foreground shadow-[0_10px_24px_-10px_rgba(66,107,86,0.7)] transition-colors hover:bg-brand-deep"
                 >
                   Create your workspace
                 </Link>
@@ -177,7 +177,7 @@ export default function Home() {
             <ol className="mt-14 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
               {steps.map((s, i) => (
                 <li key={s.title} className="flex flex-col gap-3 border-t border-ink/15 pt-5">
-                  <span className="font-serif text-4xl text-indigo italic">{i + 1}</span>
+                  <span className="font-serif text-4xl text-brand italic">{i + 1}</span>
                   <h3 className="text-lg font-semibold tracking-tight">{s.title}</h3>
                   <p className="leading-relaxed text-muted-foreground">{s.body}</p>
                 </li>
@@ -202,7 +202,7 @@ export default function Home() {
                   <li key={g} className="flex gap-3 leading-relaxed">
                     <span
                       aria-hidden
-                      className="mt-2 size-2 shrink-0 rounded-full bg-coral ring-4 ring-coral-wash"
+                      className="mt-2 size-2 shrink-0 rounded-full bg-attention ring-4 ring-attention-wash"
                     />
                     {g}
                   </li>
@@ -259,7 +259,7 @@ export default function Home() {
             <div className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-2">
               {security.map(({ icon: Icon, title, body }) => (
                 <div key={title} className="flex gap-4">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-wash text-indigo">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-wash text-brand">
                     <Icon className="size-5" aria-hidden />
                   </span>
                   <div>
@@ -277,10 +277,10 @@ export default function Home() {
           <div className="relative mx-auto w-full max-w-6xl overflow-hidden rounded-3xl bg-ink px-6 py-16 text-paper sm:px-12 sm:py-20">
             <div
               aria-hidden
-              className="pointer-events-none absolute -right-24 -bottom-40 size-[420px] rounded-full bg-[radial-gradient(circle,rgba(255,107,74,0.45),rgba(79,70,229,0.35)_45%,transparent_70%)] blur-2xl"
+              className="pointer-events-none absolute -right-24 -bottom-40 size-[420px] rounded-full bg-[radial-gradient(circle,rgba(181,138,82,0.45),rgba(66,107,86,0.35)_45%,transparent_70%)] blur-2xl"
             />
             <h2 className="heading relative max-w-2xl text-[clamp(2.2rem,5vw,4rem)]">
-              Give your first AI employee <em className="text-coral">a task</em> today.
+              Give your first AI employee <em className="text-attention">a task</em> today.
             </h2>
             <p className="relative mt-5 max-w-lg text-lg text-paper/70">
               Set up your workspace, connect one app and send your first command. It takes a few
@@ -288,7 +288,7 @@ export default function Home() {
             </p>
             <Link
               href="/sign-up"
-              className="relative mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-paper px-5 font-medium text-ink transition-colors hover:bg-coral-wash"
+              className="relative mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-paper px-5 font-medium text-ink transition-colors hover:bg-attention-wash"
             >
               Create your workspace
               <ArrowUpRight className="size-4" aria-hidden />

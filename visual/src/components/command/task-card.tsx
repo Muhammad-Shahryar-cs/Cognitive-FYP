@@ -21,24 +21,24 @@ const LABEL: Record<TaskStatus, string> = {
 
 const TONE: Record<TaskStatus, string> = {
   QUEUED: "bg-muted text-muted-foreground",
-  RUNNING: "bg-indigo-wash text-indigo-deep",
-  AWAITING_APPROVAL: "bg-amber-wash text-amber-700",
-  APPROVED: "bg-indigo-wash text-indigo-deep",
-  EXECUTING: "bg-indigo-wash text-indigo-deep",
-  COMPLETED: "bg-mint-wash text-emerald-700",
-  FAILED: "bg-coral-wash text-[#b23a1f]",
+  RUNNING: "bg-brand-wash text-brand-deep",
+  AWAITING_APPROVAL: "bg-warning-wash text-warning-deep",
+  APPROVED: "bg-brand-wash text-brand-deep",
+  EXECUTING: "bg-brand-wash text-brand-deep",
+  COMPLETED: "bg-success-wash text-success-deep",
+  FAILED: "bg-danger-wash text-danger-deep",
   CANCELLED: "bg-muted text-muted-foreground",
   REJECTED: "bg-muted text-muted-foreground",
 };
 
 const DOT: Record<TaskStatus, string> = {
   QUEUED: "bg-muted-foreground/40",
-  RUNNING: "bg-indigo animate-pulse",
-  AWAITING_APPROVAL: "bg-amber",
-  APPROVED: "bg-indigo animate-pulse",
-  EXECUTING: "bg-indigo animate-pulse",
-  COMPLETED: "bg-mint",
-  FAILED: "bg-coral",
+  RUNNING: "bg-brand animate-pulse",
+  AWAITING_APPROVAL: "bg-warning",
+  APPROVED: "bg-brand animate-pulse",
+  EXECUTING: "bg-brand animate-pulse",
+  COMPLETED: "bg-success",
+  FAILED: "bg-danger",
   CANCELLED: "bg-muted-foreground/40",
   REJECTED: "bg-muted-foreground/40",
 };
@@ -110,7 +110,7 @@ export function TaskCard({
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-[#b23a1f]">
+        <p role="alert" className="text-sm text-danger-deep">
           {error}
         </p>
       )}

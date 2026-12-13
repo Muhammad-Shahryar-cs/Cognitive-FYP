@@ -3,28 +3,17 @@
 import { Check, ChevronRight, CornerDownRight, Loader2, Square } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useRef, useState, useTransition } from "react";
+import { useEffect, useReducer, useRef, useTransition } from "react";
 
 import { cancelTaskAction } from "@/app/(app)/command/actions";
 import { LogoMark } from "@/components/brand/logo";
 import { WORKING, type Activity, type ActivityStep } from "@/lib/activity-types";
+import { agentTone as tone } from "@/lib/agent-tone";
+import { useElapsed } from "@/lib/use-elapsed";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 1200;
 const SLOW_POLL_MS = 4000; // after a failed poll, back off
-
-/** Each agent gets one steady colour, so the user can follow who is working. */
-const AGENT_TONE: Record<string, string> = {
-  Manager: "bg-indigo-wash text-indigo-deep",
-  Inbox: "bg-coral-wash text-[#b23a1f]",
-  Calendar: "bg-mint-wash text-emerald-700",
-  Sheets: "bg-mint-wash text-emerald-800",
-  CRM: "bg-amber-wash text-amber-700",
-  Notion: "bg-muted text-ink",
-  Writer: "bg-indigo-wash text-indigo",
-  Publisher: "bg-amber-wash text-amber-800",
-};
-const tone = (agent: string) => AGENT_TONE[agent] ?? "bg-muted text-muted-foreground";
 
 // ---------- state ----------
 type State = { activity: Activity; failures: number };
@@ -101,33 +90,6 @@ function useLiveActivity(initial: Activity): State {
 }
 
 /** The API sends UTC times without a zone marker; read them as UTC, not local time. */
-function utc(iso: string): number {
-  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`).getTime();
-}
-
-function formatSeconds(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
-
-/** Elapsed time: ticks every second while running (client clock only, so no hydration
- * mismatch); a finished task shows its fixed duration. */
-function useElapsed(from: string, to: string | null, running: boolean): string {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    if (!running) return;
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const id = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [running]);
-  const start = utc(from);
-  if (!running) return to ? formatSeconds(utc(to) - start) : "";
-  return now === null ? "" : formatSeconds(now - start);
-}
 
 // ---------- view ----------
 function StepRow({ step, current }: { step: ActivityStep; current: boolean }) {
@@ -141,11 +103,11 @@ function StepRow({ step, current }: { step: ActivityStep; current: boolean }) {
     >
       <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center" aria-hidden>
         {current ? (
-          <Loader2 className="size-3.5 animate-spin text-indigo" />
+          <Loader2 className="size-3.5 animate-spin text-brand" />
         ) : step.kind === "handoff" ? (
           <CornerDownRight className="size-3.5 text-muted-foreground" />
         ) : (
-          <Check className="size-3.5 text-emerald-600" />
+          <Check className="size-3.5 text-success" />
         )}
       </span>
       <span className={cn("rounded-md px-1.5 py-px text-[11px] font-medium", tone(step.agent))}>
@@ -206,7 +168,7 @@ export function AgentActivity({ initial }: { initial: Activity }) {
       >
         <span className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border bg-card">
           <LogoMark className="size-4" />
-          <span className="absolute -inset-0.5 animate-ping rounded-full border border-indigo/30" aria-hidden />
+          <span className="absolute -inset-0.5 animate-ping rounded-full border border-brand/30" aria-hidden />
         </span>
         <div className="flex min-w-0 flex-col gap-2.5 rounded-2xl rounded-tl-md border bg-card px-4 py-3">
           <div className="flex items-center gap-3">
@@ -222,7 +184,7 @@ export function AgentActivity({ initial }: { initial: Activity }) {
                 type="button"
                 disabled={stopping}
                 onClick={() => startStop(async () => void (await cancelTaskAction(activity.task_id)))}
-                className="inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs text-muted-foreground transition-colors hover:border-coral/50 hover:text-[#b23a1f] disabled:opacity-50"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs text-muted-foreground transition-colors hover:border-danger/50 hover:text-danger-deep disabled:opacity-50"
               >
                 <Square className="size-3" aria-hidden /> {stopping ? "Stopping…" : "Stop"}
               </button>

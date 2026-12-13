@@ -202,7 +202,7 @@ export function PublicationStatus({ publication }: { publication: Publication | 
 
   if (publication.status === "PUBLISHED") {
     return (
-      <p className="text-xs text-emerald-700">
+      <p className="text-xs text-success-deep">
         {copy.done}
         {publication.external_url?.startsWith(copy.prefix) && (
           <>
@@ -229,7 +229,7 @@ export function PublicationStatus({ publication }: { publication: Publication | 
   }
   if (publication.status === "NEEDS_CHECK") {
     return (
-      <p role="alert" className="text-xs text-amber-700">
+      <p role="alert" className="text-xs text-warning-deep">
         Result unknown. {copy.check} It will not be repeated automatically.
       </p>
     );

@@ -87,7 +87,7 @@ export function CalendarApprovalDetails({
       {conflicts.length > 0 && (
         <section
           role="alert"
-          className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+          className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm"
         >
           <h3 className="font-medium">This overlaps with:</h3>
           <ul className="mt-1 list-disc pl-5">

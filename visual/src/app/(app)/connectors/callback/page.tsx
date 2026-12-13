@@ -57,10 +57,10 @@ async function Result({ searchParams }: { searchParams: Search }) {
 
   const target = inSetup ? "/onboarding?step=connect" : "/connectors";
   return (
-    <section className="flex w-full max-w-md flex-col items-center gap-4 rounded-3xl border bg-card p-10 text-center shadow-[0_24px_60px_-34px_rgba(55,48,163,0.45)]">
+    <section className="flex w-full max-w-md flex-col items-center gap-4 rounded-3xl border bg-card p-10 text-center shadow-[0_24px_60px_-34px_rgba(32,53,45,0.45)]">
       <span
         className={`flex size-14 items-center justify-center rounded-full text-white ${
-          ok ? "bg-mint shadow-[0_4px_0_#0a8a60]" : "bg-amber shadow-[0_4px_0_#c27c05]"
+          ok ? "bg-success shadow-[0_4px_0_#245c3b]" : "bg-warning shadow-[0_4px_0_#7f5c2e]"
         }`}
         aria-hidden
       >
@@ -70,7 +70,7 @@ async function Result({ searchParams }: { searchParams: Search }) {
       <p className="text-muted-foreground">{detail}</p>
       <Link
         href={target}
-        className="mt-2 inline-flex h-11 items-center rounded-xl bg-indigo px-5 font-medium text-white shadow-[0_3px_0_var(--indigo-deep)] hover:bg-indigo-deep active:translate-y-px active:shadow-none"
+        className="mt-2 inline-flex h-11 items-center rounded-xl bg-brand px-5 font-medium text-white shadow-[0_3px_0_var(--brand-deep)] hover:bg-brand-deep active:translate-y-px active:shadow-none"
       >
         {inSetup ? "Continue setup" : "Back to Connectors"}
       </Link>

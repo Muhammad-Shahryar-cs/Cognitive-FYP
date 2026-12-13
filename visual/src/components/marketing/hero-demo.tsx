@@ -69,8 +69,8 @@ export function HeroDemo() {
     <div className="relative mx-auto w-full max-w-[560px]">
       <div className="relative aspect-square w-full [mask-image:radial-gradient(closest-side,black_78%,transparent)]">
         <Orb
-          colors={["#4f46e5", "#ff6b4a", "#7c6cf2"]}
-          backgroundColor="#fafaf7"
+          colors={["#426b56", "#b58a52", "#8fb39b"]}
+          backgroundColor="#f5f7f4"
           size={0.92}
           glow={1.15}
           speed={thinking ? 2.2 : 0.8}
@@ -97,12 +97,12 @@ export function HeroDemo() {
       </div>
 
       <div className="relative -mt-40 flex flex-col gap-3 px-2 sm:-mt-52 sm:px-8">
-        <div className="rounded-2xl border bg-card p-2.5 shadow-[0_1px_0_rgba(22,22,29,0.04),0_16px_40px_-16px_rgba(55,48,163,0.35)]">
+        <div className="rounded-2xl border bg-card p-2.5 shadow-[0_1px_0_rgba(32,53,45,0.04),0_16px_40px_-16px_rgba(32,53,45,0.35)]">
           <div className="flex items-start gap-3 rounded-xl bg-muted/70 px-3 py-2.5 text-[15px] leading-snug">
             <span className="min-h-[2.6em] flex-1">
               {COMMAND.slice(0, typed)}
               {stage === "typing" && (
-                <span className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] animate-pulse bg-indigo" />
+                <span className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] animate-pulse bg-brand" />
               )}
             </span>
             <CornerDownLeft className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -116,16 +116,16 @@ export function HeroDemo() {
                 initial={reduce ? false : { opacity: 0, y: 18, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.55, ease }}
-                className="rounded-2xl border bg-card p-4 shadow-[0_16px_40px_-18px_rgba(22,22,29,0.3)]"
+                className="rounded-2xl border bg-card p-4 shadow-[0_16px_40px_-18px_rgba(32,53,45,0.3)]"
               >
                 <header className="flex items-center justify-between gap-3 text-sm">
                   <span className="font-medium">Publish to Instagram</span>
                   {stage === "approved" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-mint-wash px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success-deep">
                       <Check className="size-3" aria-hidden /> Published
                     </span>
                   ) : (
-                    <span className="rounded-full bg-amber-wash px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                    <span className="rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-medium text-warning-deep">
                       Waiting for you
                     </span>
                   )}
@@ -135,7 +135,7 @@ export function HeroDemo() {
                 <div className="mt-3 flex items-center gap-2">
                   <span
                     className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors duration-300 ${
-                      stage === "approved" ? "bg-mint text-white" : "bg-primary text-primary-foreground"
+                      stage === "approved" ? "bg-success text-white" : "bg-primary text-primary-foreground"
                     }`}
                   >
                     {stage === "approved" && <Check className="size-3.5" aria-hidden />}

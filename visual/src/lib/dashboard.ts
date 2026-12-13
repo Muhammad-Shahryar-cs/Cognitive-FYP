@@ -2,6 +2,7 @@ import "server-only";
 
 import { backendFetch } from "@/lib/api";
 import type { Approval, Task, TaskStatus } from "@/lib/command";
+import type { DashboardSummary } from "@/lib/dashboard-types";
 
 export type Me = {
   user: { id: string; email: string | null; first_name: string | null };
@@ -11,6 +12,7 @@ export type Me = {
 export const getMe = () => backendFetch<Me>("/me");
 export const listTasks = () => backendFetch<Task[]>("/tasks");
 export const listPendingApprovals = () => backendFetch<Approval[]>("/approvals?status=PENDING");
+export const getSummary = () => backendFetch<DashboardSummary>("/dashboard/summary");
 
 /** Plain-language name for an approval's action. */
 export function actionLabel(actionType: string): string {
@@ -38,21 +40,21 @@ export function actionLabel(actionType: string): string {
   return actionType;
 }
 
-export type StatusTone = "amber" | "mint" | "indigo" | "coral" | "muted";
+export type StatusTone = "warning" | "success" | "brand" | "danger" | "muted";
 
 export function statusInfo(status: TaskStatus | string): { label: string; tone: StatusTone } {
   switch (status) {
     case "AWAITING_APPROVAL":
-      return { label: "Waiting for you", tone: "amber" };
+      return { label: "Waiting for you", tone: "warning" };
     case "COMPLETED":
-      return { label: "Done", tone: "mint" };
+      return { label: "Done", tone: "success" };
     case "QUEUED":
     case "RUNNING":
     case "APPROVED":
     case "EXECUTING":
-      return { label: "Working", tone: "indigo" };
+      return { label: "Working", tone: "brand" };
     case "FAILED":
-      return { label: "Failed", tone: "coral" };
+      return { label: "Failed", tone: "danger" };
     case "REJECTED":
       return { label: "Rejected", tone: "muted" };
     case "CANCELLED":

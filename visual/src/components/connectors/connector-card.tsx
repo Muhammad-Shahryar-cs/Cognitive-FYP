@@ -25,14 +25,14 @@ function Status({ connector }: { connector: Connector }) {
     return <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Coming soon</span>;
   if (connector.connected)
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-wash px-2 py-0.5 text-xs font-medium text-emerald-700">
-        <span className="size-1.5 rounded-full bg-mint" aria-hidden />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-success-wash px-2 py-0.5 text-xs font-medium text-success-deep">
+        <span className="size-1.5 rounded-full bg-success" aria-hidden />
         Connected
       </span>
     );
   if (connector.status && NEEDS_RECONNECT.has(connector.status))
     return (
-      <span className="rounded-full bg-amber-wash px-2 py-0.5 text-xs font-medium text-amber-700">
+      <span className="rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium text-warning-deep">
         Reconnect needed
       </span>
     );
@@ -86,7 +86,7 @@ export function ConnectorCard({ connector }: { connector: Connector }) {
               <button
                 type="submit"
                 disabled={disconnecting}
-                className="h-9 rounded-lg border bg-card px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:border-[#b23a1f]/40 hover:text-[#b23a1f] disabled:opacity-50"
+                className="h-9 rounded-lg border bg-card px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:border-danger-deep/40 hover:text-danger-deep disabled:opacity-50"
               >
                 {disconnecting ? "Disconnecting…" : "Disconnect"}
               </button>
@@ -96,7 +96,7 @@ export function ConnectorCard({ connector }: { connector: Connector }) {
               <button
                 type="submit"
                 disabled={!connector.available || connecting}
-                className="h-9 rounded-lg bg-indigo px-4 text-sm font-medium text-white shadow-[0_2px_0_var(--indigo-deep)] transition-colors hover:bg-indigo-deep active:translate-y-px active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+                className="h-9 rounded-lg bg-brand px-4 text-sm font-medium text-white shadow-[0_2px_0_var(--brand-deep)] transition-colors hover:bg-brand-deep active:translate-y-px active:shadow-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
               >
                 {connecting ? "Opening…" : reconnect ? "Reconnect" : "Connect"}
               </button>
@@ -108,7 +108,7 @@ export function ConnectorCard({ connector }: { connector: Connector }) {
       {connector.connected && connector.permissions.length > 0 && (
         <details className="group ml-14 text-sm">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-muted-foreground hover:text-foreground">
-            <ShieldCheck className="size-3.5 text-indigo" aria-hidden />
+            <ShieldCheck className="size-3.5 text-brand" aria-hidden />
             What it can do ({connector.permissions.length})
             <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
@@ -129,7 +129,7 @@ export function ConnectorCard({ connector }: { connector: Connector }) {
       )}
 
       {error && (
-        <p role="alert" className="ml-14 text-sm text-[#b23a1f]">
+        <p role="alert" className="ml-14 text-sm text-danger-deep">
           {error}
         </p>
       )}
