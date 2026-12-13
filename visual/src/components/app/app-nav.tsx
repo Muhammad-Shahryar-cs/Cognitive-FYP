@@ -33,15 +33,15 @@ export function AppNav({ pending, layout }: { pending: number; layout: "sidebar"
             className={cn(
               "flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
               active
-                ? "bg-card font-medium text-ink shadow-[0_1px_2px_rgba(22,22,29,0.08)] ring-1 ring-border"
+                ? "bg-card font-medium text-ink shadow-[0_1px_2px_rgba(32,53,45,0.08)] ring-1 ring-border"
                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-4", active && "text-indigo")} aria-hidden />
+            <Icon className={cn("size-4", active && "text-brand")} aria-hidden />
             {label}
             {href === "/command" && pending > 0 && (
               <span
-                className="ml-auto rounded-full bg-amber px-1.5 text-[11px] leading-[18px] font-semibold text-white"
+                className="ml-auto rounded-full bg-warning px-1.5 text-[11px] leading-[18px] font-semibold text-white"
                 aria-label={`${pending} waiting for approval`}
               >
                 {pending}

@@ -22,7 +22,7 @@ export function CommandComposer({ chatId }: { chatId: string | null }) {
       <form
         ref={formRef}
         action={action}
-        className="rounded-2xl border bg-card p-2 shadow-[0_1px_0_rgba(22,22,29,0.03),0_18px_40px_-28px_rgba(55,48,163,0.45)] transition-colors focus-within:border-indigo/50"
+        className="rounded-2xl border bg-card p-2 shadow-[0_1px_0_rgba(32,53,45,0.03),0_18px_40px_-28px_rgba(32,53,45,0.45)] transition-colors focus-within:border-brand/50"
       >
         <label htmlFor="request" className="sr-only">
           Command
@@ -50,14 +50,14 @@ export function CommandComposer({ chatId }: { chatId: string | null }) {
             type="submit"
             disabled={pending}
             aria-label={pending ? "Sending" : "Send command"}
-            className="flex size-9 items-center justify-center rounded-xl bg-indigo text-white transition-colors hover:bg-indigo-deep disabled:opacity-50"
+            className="flex size-9 items-center justify-center rounded-xl bg-brand text-white transition-colors hover:bg-brand-deep disabled:opacity-50"
           >
             <ArrowUp className={pending ? "size-4 animate-pulse" : "size-4"} aria-hidden />
           </button>
         </div>
       </form>
       {state.error && (
-        <p role="alert" className="text-sm text-[#b23a1f]">
+        <p role="alert" className="text-sm text-danger-deep">
           {state.error}
         </p>
       )}

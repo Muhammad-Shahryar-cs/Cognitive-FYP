@@ -224,11 +224,11 @@ export function ApprovalCard({
   return (
     <section
       aria-label="Approval required"
-      className="relative flex flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-[0_24px_60px_-34px_rgba(55,48,163,0.45)] before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-amber sm:p-6"
+      className="relative flex flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-[0_24px_60px_-34px_rgba(32,53,45,0.45)] before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-warning sm:p-6"
     >
       <header className="flex flex-col gap-2">
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-wash px-2.5 py-0.5 text-xs font-medium text-amber-700">
-          <span className="size-1.5 rounded-full bg-amber" aria-hidden />
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-medium text-warning-deep">
+          <span className="size-1.5 rounded-full bg-warning" aria-hidden />
           Waiting for your approval
         </span>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -262,7 +262,7 @@ export function ApprovalCard({
                 <label
                   key={v}
                   className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
-                    approval.payload.visibility === v ? "border-indigo bg-indigo-wash" : "bg-card"
+                    approval.payload.visibility === v ? "border-brand bg-brand-wash" : "bg-card"
                   }`}
                 >
                   <input
@@ -334,7 +334,7 @@ export function ApprovalCard({
           size="lg"
           variant="ghost"
           disabled={busy}
-          className="text-muted-foreground hover:text-[#b23a1f]"
+          className="text-muted-foreground hover:text-danger-deep"
           onClick={() => run(() => rejectAction(approval.id))}
         >
           Reject
@@ -361,7 +361,7 @@ export function ApprovalCard({
       )}
 
       {(error ?? changesState.error) && (
-        <p role="alert" className="rounded-lg bg-coral-wash px-3 py-2 text-sm text-[#b23a1f]">
+        <p role="alert" className="rounded-lg bg-danger-wash px-3 py-2 text-sm text-danger-deep">
           {error ?? changesState.error}
         </p>
       )}

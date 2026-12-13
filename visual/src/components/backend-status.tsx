@@ -20,7 +20,7 @@ function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string
   return (
     <li className="flex items-start gap-3">
       <span
-        className={`mt-1.5 size-2.5 shrink-0 rounded-full ${ok ? "bg-emerald-500" : "bg-red-500"}`}
+        className={`mt-1.5 size-2.5 shrink-0 rounded-full ${ok ? "bg-success" : "bg-danger"}`}
       />
       <div>
         <p className="font-medium">{label}</p>

@@ -39,7 +39,7 @@ function ChatList({ chats, activeId }: { chats: Chat[]; activeId: string | null 
     <nav aria-label="Chats" className="flex flex-col gap-0.5">
       <Link
         href="/command"
-        className="mb-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-ink text-sm font-medium text-paper transition-colors hover:bg-indigo"
+        className="mb-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-ink text-sm font-medium text-paper transition-colors hover:bg-brand"
       >
         <Plus className="size-4" aria-hidden /> New chat
       </Link>
@@ -52,7 +52,7 @@ function ChatList({ chats, activeId }: { chats: Chat[]; activeId: string | null 
           aria-current={c.id === activeId ? "page" : undefined}
           className={`truncate rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
             c.id === activeId
-              ? "bg-card font-medium text-ink shadow-[0_1px_2px_rgba(22,22,29,0.08)] ring-1 ring-border"
+              ? "bg-card font-medium text-ink shadow-[0_1px_2px_rgba(32,53,45,0.08)] ring-1 ring-border"
               : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
           }`}
         >
@@ -115,7 +115,7 @@ async function ChatView({ chatId }: { chatId: string }) {
           {messages.map((m) =>
             m.role === "user" ? (
               <li key={m.id} className="flex flex-col gap-3">
-                <p className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-indigo px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-white">
+                <p className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-white">
                   {m.content}
                 </p>
                 {m.task_id && activityByTask.has(m.task_id) && (
@@ -167,14 +167,14 @@ async function ChatView({ chatId }: { chatId: string }) {
                 canRetry={!publications[i].some((p) => p.status === "NEEDS_CHECK")}
               >
                 {t.status === "RUNNING" && (
-                  <p className="text-xs text-indigo-deep" aria-live="polite">
+                  <p className="text-xs text-brand-deep" aria-live="polite">
                     {drafts[i].length === 0
                       ? "Working on your command…"
                       : "Revising the draft with your feedback…"}
                   </p>
                 )}
                 {t.status === "APPROVED" && (
-                  <p className="text-xs text-indigo-deep" aria-live="polite">
+                  <p className="text-xs text-brand-deep" aria-live="polite">
                     Approved. Working on it now…
                   </p>
                 )}
@@ -210,7 +210,7 @@ async function CommandCenter({ searchParams }: { searchParams: Search }) {
         <section className="flex max-w-3xl flex-col gap-6 pt-2 md:pt-8">
           <div className="flex flex-col gap-3">
             <h1 className="heading text-[clamp(2rem,4vw,2.8rem)]">
-              What should your <em className="text-indigo">AI team</em> do?
+              What should your <em className="text-brand">AI team</em> do?
             </h1>
             <p className="max-w-2xl leading-relaxed text-muted-foreground">
               Post to LinkedIn, a Facebook Page or Instagram, handle Gmail, schedule on Google

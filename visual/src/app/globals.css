@@ -3,7 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "@clerk/ui/themes/shadcn.css";
 
-@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -12,15 +11,23 @@
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
   --font-serif: var(--font-instrument-serif);
-  --color-indigo: var(--indigo);
-  --color-indigo-deep: var(--indigo-deep);
-  --color-indigo-wash: var(--indigo-wash);
-  --color-coral: var(--coral);
-  --color-coral-wash: var(--coral-wash);
-  --color-mint: var(--mint);
-  --color-mint-wash: var(--mint-wash);
-  --color-amber: var(--amber);
-  --color-amber-wash: var(--amber-wash);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-wash: var(--brand-wash);
+  --color-attention: var(--attention);
+  --color-attention-deep: var(--attention-deep);
+  --color-attention-wash: var(--attention-wash);
+  --color-success: var(--success);
+  --color-success-deep: var(--success-deep);
+  --color-success-wash: var(--success-wash);
+  --color-warning: var(--warning);
+  --color-warning-deep: var(--warning-deep);
+  --color-warning-wash: var(--warning-wash);
+  --color-danger: var(--danger);
+  --color-danger-deep: var(--danger-deep);
+  --color-danger-wash: var(--danger-wash);
+  --color-rosewood: var(--rosewood);
+  --color-rosewood-deep: var(--rosewood-deep);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -31,6 +38,7 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-chart-6: var(--chart-6);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -62,18 +70,24 @@
 }
 
 :root {
-  /* Cognitive Mesh light palette: warm paper, ink, indigo action, coral highlight */
-  --paper: #fafaf7;
-  --ink: #16161d;
-  --indigo: #4f46e5;
-  --indigo-deep: #3730a3;
-  --indigo-wash: #eef0ff;
-  --coral: #ff6b4a;
-  --coral-wash: #fff1ec;
-  --mint: #10b981;
-  --mint-wash: #e8f8f1;
-  --amber: #f59e0b;
-  --amber-wash: #fff6e0;
+  /* Forest & Bronze light palette: sage-white paper, forest ink, sage action, bronze attention */
+  --paper: #f5f7f4;
+  --ink: #20352d;
+  --brand: #426b56;
+  --brand-deep: #20352d;
+  --brand-wash: #e7efe9;
+  --attention: #b58a52;
+  --attention-deep: #7f5c2e;
+  --attention-wash: #f6eee2;
+  --success: #3f8a5c;
+  --success-deep: #245c3b;
+  --success-wash: #e5f1e8;
+  --warning: #b58a52;
+  --warning-deep: #7f5c2e;
+  --warning-wash: #f6eee2;
+  --danger: #b4412f;
+  --danger-deep: #8f2f21;
+  --danger-wash: #f9e9e5;
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -81,32 +95,36 @@
   --card-foreground: var(--ink);
   --popover: #ffffff;
   --popover-foreground: var(--ink);
-  --primary: var(--indigo);
+  --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: #f1f0ec;
+  --secondary: #ebefea;
   --secondary-foreground: var(--ink);
-  --muted: #f1f0ec;
-  --muted-foreground: #6b6b76;
-  --accent: var(--indigo-wash);
-  --accent-foreground: var(--indigo-deep);
-  --destructive: #dc2626;
-  --border: #e8e6e1;
-  --input: #dedbd4;
-  --ring: var(--indigo);
-  --chart-1: var(--indigo);
-  --chart-2: var(--coral);
-  --chart-3: var(--mint);
-  --chart-4: var(--amber);
-  --chart-5: #8b8b96;
+  --muted: #ebefea;
+  --muted-foreground: #56645c;
+  --accent: var(--brand-wash);
+  --accent-foreground: var(--brand-deep);
+  --destructive: var(--danger-deep);
+  --border: #dfe5df;
+  --input: #d3dbd4;
+  --ring: var(--brand);
+  /* Chart series: Social, Email, CRM, Calendar, Sheets, Notion. Neighbours differ in lightness. */
+  --chart-1: #426b56;
+  --chart-2: #b58a52;
+  --chart-3: #20352d;
+  --chart-4: #b28b77;
+  --chart-5: #8fb39b;
+  --chart-6: #d9c7a6;
   --radius: 0.75rem;
-  --sidebar: #f5f4f0;
+  --sidebar: #eef2ee;
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--indigo);
+  --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ecebe6;
+  --sidebar-accent: #e2e9e3;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--border);
-  --sidebar-ring: var(--indigo);
+  --sidebar-ring: var(--brand);
+  --rosewood: #b28b77;
+  --rosewood-deep: #7a5646;
 }
 
 @layer base {
@@ -123,11 +141,11 @@
 
 @layer base {
   ::selection {
-    background: var(--indigo-wash);
-    color: var(--indigo-deep);
+    background: var(--brand-wash);
+    color: var(--brand-deep);
   }
   :focus-visible {
-    outline: 2px solid var(--indigo);
+    outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
 }

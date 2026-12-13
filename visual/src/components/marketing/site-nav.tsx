@@ -12,7 +12,7 @@ const sections = [
 ];
 
 const dark =
-  "rounded-lg bg-ink px-3.5 py-2 font-medium text-paper transition-colors hover:bg-indigo";
+  "rounded-lg bg-ink px-3.5 py-2 font-medium text-paper transition-colors hover:bg-brand";
 
 export function SiteNav() {
   return (

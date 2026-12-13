@@ -8,13 +8,13 @@ export function LogoMark({ className }: { className?: string }) {
     <svg viewBox="0 0 32 32" aria-hidden className={cn("size-7", className)}>
       <defs>
         <linearGradient id="cm-ring" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#4f46e5" />
-          <stop offset="0.6" stopColor="#7c6cf2" />
-          <stop offset="1" stopColor="#ff6b4a" />
+          <stop offset="0" stopColor="#426b56" />
+          <stop offset="0.6" stopColor="#8fb39b" />
+          <stop offset="1" stopColor="#b58a52" />
         </linearGradient>
       </defs>
       <circle cx="16" cy="16" r="10.5" fill="none" stroke="url(#cm-ring)" strokeWidth="4" />
-      <circle cx="24.2" cy="9.4" r="3.4" fill="#16161d" stroke="#fafaf7" strokeWidth="1.6" />
+      <circle cx="24.2" cy="9.4" r="3.4" fill="#20352d" stroke="#f5f7f4" strokeWidth="1.6" />
     </svg>
   );
 }

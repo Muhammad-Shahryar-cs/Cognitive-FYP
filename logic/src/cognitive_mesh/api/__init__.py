@@ -4,6 +4,7 @@ from cognitive_mesh.api import (
     approvals,
     chats,
     connectors,
+    dashboard,
     health,
     me,
     memories,
@@ -24,3 +25,4 @@ api_router.include_router(approvals.router)
 api_router.include_router(memories.router)
 api_router.include_router(onboarding.router)
 api_router.include_router(workflow_runs.router)
+api_router.include_router(dashboard.router)
