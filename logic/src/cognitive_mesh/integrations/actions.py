@@ -7,6 +7,7 @@ To add an app action (Calendar, Drive, Sheets, WhatsApp Business, Slack, HubSpot
 Approval signing, one-time use, execution records and recovery then apply automatically.
 """
 
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -19,10 +20,19 @@ from cognitive_mesh.integrations import (
     hubspot,
     instagram,
     linkedin,
+    meta_ads,
     notion,
     salesforce,
     zoho,
 )
+from cognitive_mesh.integrations.gateway import ActionRejectedError
+from cognitive_mesh.services import ad_campaigns, uploads
+from cognitive_mesh.services.ad_campaigns import GuardContext
+
+logger = logging.getLogger(__name__)
+# Starts the recorded error when a last check stopped the action. What follows is the app's own
+# wording, never a provider's, so it can be shown to the user.
+STOPPED_EARLY = "Stopped before sending: "
 
 
 @dataclass(frozen=True)
@@ -46,12 +56,45 @@ class ActionSpec:
     provider_has_no_scopes: bool = False
     # Runs right before sending. Raising ActionRejectedError stops the action with nothing sent.
     pre_check: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+    # Like pre_check, for rules that need the live account or the workspace's settings.
+    guard: Callable[[GuardContext, dict[str, Any]], Awaitable[None]] | None = None
     # When set, the follow-up completes the action: its result is the outcome, and its failure
     # means the action did not happen (or is unknown), never "done with a note".
     follow_up_result_id: Callable[[Any], str | None] | None = None
 
     def is_permitted(self, granted: set[str]) -> bool:
         return self.provider_has_no_scopes or bool(granted & set(self.any_scopes))
+
+    async def check_before_sending(self, context: GuardContext, payload: dict[str, Any]) -> None:
+        """Every last check. Any failure is an ActionRejectedError: nothing has been sent yet."""
+        try:
+            if self.pre_check is not None:
+                await self.pre_check(payload)
+            if self.guard is not None:
+                await self.guard(context, payload)
+        except ActionRejectedError as exc:
+            raise ActionRejectedError(f"{STOPPED_EARLY}{exc}") from exc
+        except Exception as exc:
+            logger.exception("The last check for %s failed", self.action_type)
+            raise ActionRejectedError(f"{STOPPED_EARLY}I couldn't check it first.") from exc
+
+    async def ready_arguments(
+        self, context: GuardContext, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Every last check, then the exact arguments to send. An uploaded file gets its public
+        link here and not earlier, so a long wait for approval can't make the link expire."""
+        await self.check_before_sending(context, payload)
+        try:
+            return await uploads.with_public_link(
+                context.db, context.gateway, user_id=context.user_id,
+                workspace_id=context.workspace_id, toolkit=self.toolkit, payload=payload,
+                arguments=self.arguments(payload),
+            )
+        except ActionRejectedError as exc:
+            raise ActionRejectedError(f"{STOPPED_EARLY}{exc}") from exc
+        except Exception as exc:
+            logger.exception("The file for %s could not be prepared", self.action_type)
+            raise ActionRejectedError(f"{STOPPED_EARLY}I couldn't prepare the file.") from exc
 
 
 def _email_arguments(payload: dict[str, Any]) -> dict[str, Any]:
@@ -243,6 +286,36 @@ def _social_spec(
     )
 
 
+def _ads_spec(
+    action_type: str,
+    tool: str,
+    validate: Callable[[dict[str, Any]], None],
+    done: str,
+    guard: Callable[[GuardContext, dict[str, Any]], Awaitable[None]],
+) -> ActionSpec:
+    return ActionSpec(
+        action_type=action_type,
+        app=meta_ads.APP,
+        toolkit=meta_ads.TOOLKIT,
+        tool_slug=tool,
+        any_scopes=meta_ads.WRITE_SCOPES,
+        validate=validate,
+        arguments=meta_ads.payload_arguments,
+        result_id=meta_ads.succeeded,
+        result_url=meta_ads.manager_url,
+        done_message=done,
+        failed_message=(
+            "Meta did not make this change, so your campaign is as it was. "
+            "Press Retry to prepare it for your approval again."
+        ),
+        unknown_message=(
+            "I can't confirm whether Meta made this change because the result was lost. "
+            "Check the campaign in Meta Ads Manager now. I will not repeat it automatically."
+        ),
+        guard=guard,
+    )
+
+
 ACTIONS: dict[str, ActionSpec] = {
     spec.action_type: spec
     for spec in (
@@ -357,8 +430,12 @@ ACTIONS: dict[str, ActionSpec] = {
             pre_check=facebook.check_photo_unchanged,
         ),
         _social_spec(
+            facebook.VIDEO_ACTION, "Facebook", facebook, facebook.VIDEO_TOOL,
+            facebook.validate_video, facebook.post_result_id, facebook.result_url,
+        ),
+        _social_spec(
             instagram.PHOTO_ACTION, "Instagram", instagram, instagram.CONTAINER_TOOL,
-            instagram.validate_photo, instagram.container_id, instagram.no_url,
+            instagram.validate_media, instagram.container_id, instagram.no_url,
             pre_check=instagram.check_photo_unchanged,
             follow_up=instagram.publish_step,
             follow_up_result_id=instagram.media_id,
@@ -366,6 +443,18 @@ ACTIONS: dict[str, ActionSpec] = {
                 "Instagram prepared the post but didn't confirm publishing it. "
                 "Check your Instagram profile before trying again."
             ),
+        ),
+        _ads_spec(
+            meta_ads.LAUNCH_ACTION, meta_ads.STATUS_TOOL, meta_ads.validate_launch,
+            "Campaign is live", ad_campaigns.guard_launch,
+        ),
+        _ads_spec(
+            meta_ads.CHANGE_ACTION, meta_ads.UPDATE_TOOL, meta_ads.validate_change,
+            "Campaign updated", ad_campaigns.guard_change,
+        ),
+        _ads_spec(
+            meta_ads.DELETE_ACTION, meta_ads.DELETE_TOOL, meta_ads.validate_delete,
+            "Campaign deleted", ad_campaigns.guard_delete,
         ),
     )
 }

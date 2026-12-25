@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     # "agents": the OpenAI Agents SDK Manager (tool loop, multi-task); legacy is its fallback.
     manager_engine: Literal["legacy", "agents"] = "legacy"
     manager_model: str = ""  # empty means llm_model
-    manager_max_turns: int = 10  # model calls per message across the agent team, at most
+    manager_max_turns: int = 14  # model calls per message across the agent team, at most
     manager_timeout_seconds: float = 180.0  # a team turn makes several model calls
     # --- Model provider ---
     # "bedrock": every agent uses Amazon Bedrock models first (OpenAI-compatible Mantle route).
@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     checkpoint_db_path: str = (PROJECT_ROOT / "data" / "checkpoints.db").as_posix()
     # Long-term memory (LangGraph store), also in its own SQLite file.
     memory_db_path: str = (PROJECT_ROOT / "data" / "memory.db").as_posix()
+
+    # Pictures and videos users add in chat. Private: only their owner can open them.
+    uploads_dir: str = (PROJECT_ROOT / "data" / "uploads").as_posix()
 
     # Async SQLAlchemy URL. SQLite for now; a postgresql+psycopg URL later.
     database_url: str = f"sqlite+aiosqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"

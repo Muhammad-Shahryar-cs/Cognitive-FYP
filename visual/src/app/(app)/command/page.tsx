@@ -9,10 +9,10 @@ import { ApprovalCard } from "@/components/command/approval-card";
 import { AutoRefresh } from "@/components/command/auto-refresh";
 import { CommandComposer } from "@/components/command/command-composer";
 import { DraftSummary } from "@/components/command/draft-summary";
+import { MessageFiles } from "@/components/command/message-files";
 import { PlanCard } from "@/components/command/plan-card";
 import { PublicationStatus } from "@/components/command/publication-status";
 import { TaskCard } from "@/components/command/task-card";
-import { QuickCommand } from "@/components/dashboard/quick-command";
 import {
   getChat,
   getChatRuns,
@@ -83,7 +83,7 @@ async function ChatView({ chatId }: { chatId: string }) {
     }
     throw e;
   }
-  const { chat, messages, tasks } = detail;
+  const { chat, messages, tasks, needs_file: needsFile } = detail;
   const [drafts, publications, runs, activities] = await Promise.all([
     Promise.all(tasks.map((t) => getDrafts(t.id))),
     Promise.all(tasks.map((t) => getPublications(t.id))),
@@ -115,6 +115,7 @@ async function ChatView({ chatId }: { chatId: string }) {
           {messages.map((m) =>
             m.role === "user" ? (
               <li key={m.id} className="flex flex-col gap-3">
+                <MessageFiles files={m.attachments} />
                 <p className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-white">
                   {m.content}
                 </p>
@@ -151,7 +152,7 @@ async function ChatView({ chatId }: { chatId: string }) {
           />
         ))}
         <div className="sticky bottom-4 z-10 mt-2">
-          <CommandComposer chatId={chat.id} />
+          <CommandComposer chatId={chat.id} needsFile={working ? "none" : needsFile} />
         </div>
       </section>
       <aside aria-label="Tasks" className="flex flex-col gap-4 xl:border-l xl:pl-6">
@@ -219,7 +220,7 @@ async function CommandCenter({ searchParams }: { searchParams: Search }) {
               your approval.
             </p>
           </div>
-          <QuickCommand examples={goals.slice(0, 3).map((g) => EXAMPLES[g])} />
+          <CommandComposer chatId={null} examples={goals.slice(0, 3).map((g) => EXAMPLES[g])} />
         </section>
       )}
     </div>

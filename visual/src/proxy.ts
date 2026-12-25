@@ -5,6 +5,7 @@ const isProtectedRoute = createRouteMatcher([
   "/connectors(.*)",
   "/command(.*)",
   "/memory(.*)",
+  "/settings(.*)",
   "/onboarding(.*)",
   "/dashboard(.*)",
 ]);

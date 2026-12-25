@@ -112,6 +112,14 @@ _CANVA_SCOPES = (
     ("brandtemplate:content:read", "Read the fields of your brand templates"),
 )
 
+# Meta Marketing API permission meanings per Meta's permissions reference.
+_META_ADS_SCOPES = (
+    ("ads_management", "Create and manage ads in your ad accounts"),
+    ("ads_read", "Read your ad results"),
+    ("pages_show_list", "See the list of Pages you manage"),
+    ("pages_read_engagement", "Read your Pages' details, to run ads as a Page"),
+)
+
 CONNECTORS: tuple[ConnectorSpec, ...] = (
     ConnectorSpec("linkedin", "Social media", available=True, scope_labels=_LINKEDIN_SCOPES),
     ConnectorSpec(
@@ -123,6 +131,11 @@ CONNECTORS: tuple[ConnectorSpec, ...] = (
         "instagram", "Social media", available=True, scope_labels=_INSTAGRAM_SCOPES,
         allowed_scopes=tuple(scope for scope, _label in _INSTAGRAM_SCOPES),
         limited_config_name="Cognitive Mesh Instagram (limited)",
+    ),
+    ConnectorSpec(
+        "metaads", "Advertising", available=True, scope_labels=_META_ADS_SCOPES,
+        allowed_scopes=tuple(scope for scope, _label in _META_ADS_SCOPES),
+        limited_config_name="Cognitive Mesh Meta Ads (limited)",
     ),
     ConnectorSpec("gmail", "Email", available=True, scope_labels=_GMAIL_SCOPES),
     ConnectorSpec("googlecalendar", "Calendar", available=True, scope_labels=_CALENDAR_SCOPES),

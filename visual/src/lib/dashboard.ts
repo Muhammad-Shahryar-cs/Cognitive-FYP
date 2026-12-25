@@ -31,6 +31,7 @@ export function actionLabel(actionType: string): string {
     "notion.append_content": "Add to a Notion page",
     "facebook.publish_post": "Post on Facebook",
     "facebook.publish_photo": "Post a photo on Facebook",
+    "facebook.publish_video": "Post a video on Facebook",
     "instagram.publish_photo": "Post on Instagram",
   };
   if (known[actionType]) return known[actionType];

@@ -22,7 +22,7 @@ from cognitive_mesh.services.errors import ConfigurationError
 logger = logging.getLogger(__name__)
 set_tracing_disabled(True)  # traces would be sent to OpenAI; this app has no OpenAI account
 
-DEFAULT_MAX_TURNS = 10  # model calls per message across the whole team
+DEFAULT_MAX_TURNS = 14  # model calls per message across the whole team
 # Every agent sees the whole conversation as it is, not a summary of it.
 RUN_CONFIG = RunConfig(nest_handoff_history=False, tracing_disabled=True)
 DEFAULT_TIMEOUT_SECONDS = 180.0
@@ -81,8 +81,11 @@ class ManagerService:
         if not reply:
             raise ManagerUnavailableError("The Manager returned no reply")
         last_agent = result.last_agent.name
+        asked = next((t.needs_file for t in open_tasks if t.needs_file != "none"), "none")
         state = ManagerState(
-            open_tasks=open_tasks, drafts=context.state.drafts, last_agent=last_agent
+            open_tasks=open_tasks, drafts=context.state.drafts, last_agent=last_agent,
+            ad=context.current_ad, campaign_plan=context.current_plan,
+            needs_file=asked if asked != "none" else context.file_needed,
         ).with_drafts(context.drafts)
         return ManagerOutcome(
             reply=reply,

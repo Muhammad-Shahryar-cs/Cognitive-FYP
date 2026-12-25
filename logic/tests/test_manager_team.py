@@ -18,7 +18,7 @@ from tests.conftest import FakeGateway
 from tests.test_manager_agent import ALICE, hand, manager_state, reply_step, say, stored_route
 from tests.test_runner import connect_linkedin, status
 from tests.test_sheets import last_reply, new_chat
-from tests.test_social_posts import FB_SCOPES, PAGE
+from tests.test_social_posts import FB_SCOPES, IMAGE_URL, PAGE, images, jpeg  # noqa: F401
 from tests.test_social_posts import connect as connect_social
 
 FB_DRAFT = (
@@ -228,8 +228,37 @@ async def test_save_draft_needs_a_known_platform(
 
     assert "Not prepared: platform must be" in str(model.calls[2].input)
     assert await manager_state(manager_app, chat) == {
-        "open_tasks": [], "drafts": [], "last_agent": "Writer",
+        "open_tasks": [], "drafts": [], "last_agent": "Writer", "needs_file": "none",
     }
+
+
+async def test_a_photo_swapped_after_approval_was_asked_is_not_posted(
+    mclient: httpx.AsyncClient, manager_app: FastAPI, gateway: FakeGateway, model: ScriptedModel,
+    images: dict,  # noqa: F811
+) -> None:
+    await connect_social(mclient, manager_app, "facebook", FB_SCOPES)
+    gateway.facebook_pages = [PAGE]
+    model.extend([
+        hand("publisher"),
+        [function_call("propose_social_post",
+                       {"platform": "facebook", "text": "We are open", "image_url": IMAGE_URL},
+                       call_id="p1")],
+        reply_step("Ready for your approval.", []),
+    ])
+    chat = await new_chat(mclient)
+    task = await say(mclient, manager_app, chat, f"post on facebook: We are open {IMAGE_URL}")
+    (run,) = await runs(mclient, chat)
+    images[IMAGE_URL] = jpeg(900, 900)
+
+    approved = await mclient.post(
+        f"/api/workflow-runs/{run['id']}/approve", headers=ALICE,
+        json={"plan_hash": run["plan_hash"], "gate": 0},
+    )
+    assert approved.status_code == 200
+    await manager_app.state.runner.run_once()
+
+    assert gateway.publish_calls == []
+    assert await status(mclient, task) == "FAILED"
 
 
 # ---------- live progress for the UI ----------

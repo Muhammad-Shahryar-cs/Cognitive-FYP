@@ -21,7 +21,15 @@ from cognitive_mesh.integrations.gateway import ActionRejectedError
 
 MAX_REDIRECTS = 3
 TIMEOUT_SECONDS = 15.0
+VIDEO_TYPES = frozenset({"video/mp4", "video/quicktime"})
 _CHUNK = 64 * 1024
+# Stands for a file the user uploaded (services/uploads.py). ".invalid" never resolves, so if a
+# reference ever reached Meta unreplaced, the call would fail instead of posting something else.
+UPLOAD_PREFIX = "https://upload.cognitive-mesh.invalid/"
+
+
+def is_upload(url: Any) -> bool:
+    return isinstance(url, str) and url.startswith(UPLOAD_PREFIX)
 
 
 class ImageCheckError(ValueError):
@@ -156,8 +164,17 @@ def check_image_record(image: Any) -> None:
         raise ValueError("The approved image record is not valid")
 
 
+def check_video_record(video: Any) -> None:
+    """Videos are always uploaded files: a video link is never downloaded by this server."""
+    check_image_record(video)
+    if not is_upload(video["url"]) or video["content_type"] not in VIDEO_TYPES:
+        raise ValueError("Use an MP4 or MOV video that was added in chat")
+
+
 async def verify_unchanged(image: dict[str, Any], allowed_types: frozenset[str]) -> None:
     """Raise ActionRejectedError (nothing sent) unless the link still serves the approved image."""
+    if is_upload(image["url"]):
+        return  # services/uploads.py checks the file's fingerprint when it makes its link
     try:
         current = await fetch_image(
             image["url"], allowed_types=allowed_types, max_bytes=max(image["size"], 1)

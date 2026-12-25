@@ -13,9 +13,11 @@ from cognitive_mesh.integrations import media
 TOOLKIT = "facebook"
 POST_ACTION = "facebook.publish_post"
 PHOTO_ACTION = "facebook.publish_photo"
+VIDEO_ACTION = "facebook.publish_video"
 PAGES_TOOL = "FACEBOOK_LIST_MANAGED_PAGES"
 POST_TOOL = "FACEBOOK_CREATE_POST"
 PHOTO_TOOL = "FACEBOOK_CREATE_PHOTO_POST"
+VIDEO_TOOL = "FACEBOOK_CREATE_VIDEO_POST"
 WRITE_SCOPES = ("pages_manage_posts",)
 POSTING_TASKS = frozenset({"CREATE_CONTENT", "MANAGE"})
 IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif"})
@@ -118,6 +120,38 @@ def build_photo_payload(
     if design is not None:
         payload["design"] = design
     validate_photo(payload)
+    return payload
+
+
+def _video_arguments(page_id: str, message: str, video_url: str) -> dict[str, Any]:
+    arguments: dict[str, Any] = {"page_id": page_id, "file_url": video_url, "published": True}
+    if message:
+        arguments["description"] = message
+    return arguments
+
+
+def validate_video(payload: dict[str, Any]) -> None:
+    if set(payload) != {"page", "message", "video", "arguments"}:
+        raise InvalidSocialActionError("Unexpected post fields")
+    _check_page(payload["page"])
+    _check_message(payload["message"], required=False)
+    try:
+        media.check_video_record(payload["video"])
+    except ValueError as exc:
+        raise InvalidSocialActionError(str(exc)) from exc
+    expected = _video_arguments(payload["page"]["id"], payload["message"], payload["video"]["url"])
+    if payload["arguments"] != expected:
+        raise InvalidSocialActionError("The post must match the approved video, text and Page")
+
+
+def build_video_payload(
+    *, page: dict[str, str], message: str, video: dict[str, Any]
+) -> dict[str, Any]:
+    payload = {
+        "page": page, "message": message, "video": video,
+        "arguments": _video_arguments(page["id"], message, video["url"]),
+    }
+    validate_video(payload)
     return payload
 
 

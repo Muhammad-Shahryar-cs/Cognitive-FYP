@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognitive_mesh.db import Database
 from cognitive_mesh.db.base import utcnow
+from cognitive_mesh.integrations.actions import STOPPED_EARLY
 from cognitive_mesh.manager.plan import PLAYBOOK, PlanDraft
 from cognitive_mesh.manager.state import load_state, save_state
 from cognitive_mesh.models import (
@@ -120,6 +121,8 @@ def result_message(run: WorkflowRun, steps: list[WorkflowStep], task: Task) -> s
             line = f"- {mark}: {summaries.get(step.key, step.action_type or step.key)}"
             if step.external_url:
                 line += f" ({step.external_url})"
+            if step.error and step.error.startswith(STOPPED_EARLY):
+                line += f". {step.error.removeprefix(STOPPED_EARLY)}"
             lines.append(line)
     return "\n".join(lines)
 

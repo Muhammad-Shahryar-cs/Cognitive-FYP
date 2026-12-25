@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { approvePlanAction, rejectPlanAction, type FormState } from "@/app/(app)/command/actions";
+import { AdsApprovalDetails } from "@/components/command/ads-approval-details";
 import { CalendarApprovalDetails } from "@/components/command/calendar-approval-details";
 import { CrmApprovalDetails } from "@/components/command/crm-approval-details";
 import { EmailApprovalDetails } from "@/components/command/email-approval-details";
@@ -11,6 +12,8 @@ import { SheetApprovalDetails } from "@/components/command/sheet-approval-detail
 import { SocialApprovalDetails } from "@/components/command/social-approval-details";
 import { Button } from "@/components/ui/button";
 import type {
+  AdsActionType,
+  AdsPayload,
   CalendarActionType,
   CalendarPayload,
   CrmActionType,
@@ -39,6 +42,7 @@ const APP_LABEL: Record<string, string> = {
   linkedin: "LinkedIn",
   facebook: "Facebook",
   instagram: "Instagram",
+  metaads: "Meta Ads",
 };
 
 function StepDetails({ step }: { step: WorkflowStep }) {
@@ -85,6 +89,14 @@ function StepDetails({ step }: { step: WorkflowStep }) {
       <SocialApprovalDetails
         actionType={type as SocialActionType}
         payload={step.payload as unknown as SocialPayload}
+      />
+    );
+  }
+  if (type.startsWith("meta_ads.")) {
+    return (
+      <AdsApprovalDetails
+        actionType={type as AdsActionType}
+        payload={step.payload as unknown as AdsPayload}
       />
     );
   }

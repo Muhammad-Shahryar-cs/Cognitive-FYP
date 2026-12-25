@@ -16,7 +16,12 @@ from typing import Any, Protocol
 from composio import Composio
 from composio_client import APIStatusError
 
-from cognitive_mesh.capabilities import draft_tool_slugs, read_tool_slugs, write_tool_slugs
+from cognitive_mesh.capabilities import (
+    draft_call_allowed,
+    draft_tool_slugs,
+    read_tool_slugs,
+    write_tool_slugs,
+)
 from cognitive_mesh.integrations.catalog import get_connector
 
 
@@ -134,6 +139,12 @@ class IntegrationGateway(Protocol):
         """Run `work(session: DraftSession)` in one session and return its result."""
         ...
 
+    async def share_file(
+        self, *, user_id: str, toolkit_slug: str, content: bytes, filename: str, mimetype: str
+    ) -> str:
+        """A temporary HTTPS link to these bytes, for a provider that downloads by link."""
+        ...
+
 
 class _ComposioDraftSession:
     def __init__(self, session: Any) -> None:
@@ -150,7 +161,7 @@ class _ComposioDraftSession:
         return str(remote.download_url)
 
     def run(self, tool_slug: str, arguments: dict[str, Any]) -> Any:
-        if tool_slug not in PRIVATE_DRAFT_TOOLS | READ_ONLY_TOOLS:
+        if not draft_call_allowed(tool_slug, arguments):
             raise ToolNotAllowedError(tool_slug)
         result = self._session.execute(tool_slug, arguments=arguments)
         if result.result_type != "completed":
@@ -378,6 +389,22 @@ class ComposioGateway:
             raise
         except Exception as exc:
             raise IntegrationUnavailableError(str(exc)) from exc
+
+    async def share_file(
+        self, *, user_id: str, toolkit_slug: str, content: bytes, filename: str, mimetype: str
+    ) -> str:
+        def _share() -> str:
+            # The session is left open: Meta downloads the file after this returns, and for
+            # videos minutes later. Composio removes the file itself after 24 hours.
+            session = self.client.sessions.create(
+                user_id=user_id, toolkits=[toolkit_slug], manage_connections=False,
+                **self._session_auth(toolkit_slug),
+            )
+            return _ComposioDraftSession(session).upload(
+                content, filename=filename, mimetype=mimetype
+            )
+
+        return await self._run(_share)
 
     async def execute_approved_action(
         self,

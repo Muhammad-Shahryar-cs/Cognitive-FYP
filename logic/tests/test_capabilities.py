@@ -16,7 +16,11 @@ from cognitive_mesh.capabilities import (
     write_tool_slugs,
 )
 from cognitive_mesh.integrations.actions import ACTIONS
-from cognitive_mesh.integrations.gateway import APPROVED_ACTION_TOOLS, READ_ONLY_TOOLS
+from cognitive_mesh.integrations.gateway import (
+    APPROVED_ACTION_TOOLS,
+    PRIVATE_DRAFT_TOOLS,
+    READ_ONLY_TOOLS,
+)
 from cognitive_mesh.workflows.command_graph import build_graph
 
 EXPECTED_READS = {
@@ -43,6 +47,12 @@ EXPECTED_READS = {
     "CANVA_GET_USERS_ME_CAPABILITIES",
     "CANVA_GET_URL_ASSET_UPLOADS_JOBID",
     "CANVA_GET_DESIGN_EXPORT_JOB_RESULT",
+    "METAADS_GET_AD_ACCOUNTS",
+    "METAADS_LIST_PROMOTABLE_PAGES",
+    "METAADS_LIST_CAMPAIGNS",
+    "METAADS_READ_ADSETS",
+    "METAADS_LIST_TARGETING_SEARCH",
+    "METAADS_GET_INSIGHTS",
 }
 EXPECTED_WRITES = {
     "LINKEDIN_CREATE_LINKED_IN_POST",
@@ -68,8 +78,21 @@ EXPECTED_WRITES = {
     "NOTION_ADD_MULTIPLE_PAGE_CONTENT",
     "FACEBOOK_CREATE_POST",
     "FACEBOOK_CREATE_PHOTO_POST",
+    "FACEBOOK_CREATE_VIDEO_POST",
     "INSTAGRAM_POST_IG_USER_MEDIA",
     "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH",
+    "METAADS_SET_AD_OBJECT_STATUS",
+    "METAADS_UPDATE_CAMPAIGN",
+    "METAADS_DELETE_CAMPAIGN",
+}
+# These run without approval, so each one must stay private to the user and cost nothing.
+EXPECTED_DRAFTS = {
+    "CANVA_CREATE_URL_ASSET_UPLOAD_JOB",
+    "CANVA_POST_DESIGNS",
+    "CANVA_POST_EXPORTS",
+    "METAADS_CREATE_CAMPAIGN",  # only with status PAUSED (test_meta_ads.py)
+    "METAADS_CREATE_AD_SET",
+    "METAADS_CREATE_AD",
 }
 EXPECTED_NODES = {
     "__start__", "__end__", "prepare", "use_provided_text", "gmail_action", "calendar_action",
@@ -86,6 +109,8 @@ def test_gateway_allowlists_are_unchanged_and_come_from_the_registry() -> None:
     assert READ_ONLY_TOOLS == read_tool_slugs() == EXPECTED_READS
     assert APPROVED_ACTION_TOOLS == write_tool_slugs() == EXPECTED_WRITES
     assert not READ_ONLY_TOOLS & APPROVED_ACTION_TOOLS
+    assert PRIVATE_DRAFT_TOOLS == EXPECTED_DRAFTS
+    assert not PRIVATE_DRAFT_TOOLS & (READ_ONLY_TOOLS | APPROVED_ACTION_TOOLS)
 
 
 def test_every_approved_action_matches_exactly_one_write_capability() -> None:
@@ -112,6 +137,7 @@ def test_agent_roles_only_see_their_own_tools() -> None:
         AgentRole.CRM: ("HUBSPOT_", "SALESFORCE_", "ZOHO_"),
         AgentRole.KNOWLEDGE: "NOTION_",
         AgentRole.DESIGN: "CANVA_",
+        AgentRole.ADS: "METAADS_",
     }
     for role, prefix in prefixes.items():
         tools = capabilities_for(role)

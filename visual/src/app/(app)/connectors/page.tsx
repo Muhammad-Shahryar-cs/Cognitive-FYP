@@ -9,7 +9,7 @@ import { requireOnboarded } from "@/lib/onboarding";
 export const metadata: Metadata = { title: "Connectors · Cognitive Mesh" };
 
 // Most-used first; anything new from the backend goes at the end.
-const ORDER = ["Email", "Calendar", "CRM", "Docs & notes", "Social media", "Design", "Team chat"];
+const ORDER = ["Email", "Calendar", "CRM", "Docs & notes", "Social media", "Advertising", "Design", "Team chat"];
 
 function group(connectors: Connector[]) {
   const byCategory = new Map<string, Connector[]>();

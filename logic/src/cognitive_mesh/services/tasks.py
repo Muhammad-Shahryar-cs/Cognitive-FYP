@@ -28,7 +28,7 @@ from cognitive_mesh.models.work import (
     RETRYABLE_STATUSES,
     TERMINAL_STATUSES,
 )
-from cognitive_mesh.services import audit
+from cognitive_mesh.services import audit, uploads
 from cognitive_mesh.services.accounts import Account
 from cognitive_mesh.services.chats import add_message, get_chat
 from cognitive_mesh.services.errors import ConflictError, NotFoundError
@@ -125,9 +125,10 @@ new_execution = _new_execution  # public name for tasks the Manager starts
 
 
 async def create_task(
-    session: AsyncSession, account: Account, chat_id: uuid.UUID, request: str
+    session: AsyncSession, account: Account, chat_id: uuid.UUID, request: str,
+    upload_ids: list[uuid.UUID] | None = None,
 ) -> Task:
-    """A user command: stores the message, the task and its first execution together."""
+    """A user command: stores the message, its files, the task and its first execution together."""
     chat = await get_chat(session, account, chat_id)
     task = Task(
         id=uuid7(),
@@ -143,6 +144,7 @@ async def create_task(
     await session.flush()  # parents first: execution/message/audit rows reference the task
     session.add(execution)
     await session.flush()
+    await uploads.attach(session, account, task.id, upload_ids or [])
     add_message(session, chat, role=MessageRole.USER, content=request, task_id=task.id)
     audit.record(
         session,

@@ -25,6 +25,7 @@ IMAGE_TYPES = frozenset({"image/jpeg"})
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_CAPTION_CHARS = 2200
 MIN_WIDTH = 320
+VIDEO_WAIT_SECONDS = 180  # a video commonly needs 30 to 120 seconds
 MIN_RATIO, MAX_RATIO = 0.8, 1.91  # 4:5 to 1.91:1
 
 _NUMERIC = re.compile(r"^[0-9]{1,32}$")
@@ -48,10 +49,7 @@ def check_image_shape(width: int | None, height: int | None) -> None:
         )
 
 
-def validate_photo(payload: dict[str, Any]) -> None:
-    if set(payload) - {"design"} != {"account", "caption", "image", "arguments"}:
-        raise InvalidSocialActionError("Unexpected post fields")
-    check_design(payload)
+def _check_account_and_caption(payload: dict[str, Any]) -> None:
     account = payload["account"]
     if not isinstance(account, dict) or set(account) != {"id", "username"}:
         raise InvalidSocialActionError("An Instagram account is required")
@@ -60,6 +58,14 @@ def validate_photo(payload: dict[str, Any]) -> None:
     caption = payload["caption"]
     if not isinstance(caption, str) or len(caption) > MAX_CAPTION_CHARS:
         raise InvalidSocialActionError(f"The caption must be under {MAX_CAPTION_CHARS} characters")
+
+
+def validate_photo(payload: dict[str, Any]) -> None:
+    if set(payload) - {"design"} != {"account", "caption", "image", "arguments"}:
+        raise InvalidSocialActionError("Unexpected post fields")
+    check_design(payload)
+    _check_account_and_caption(payload)
+    account, caption = payload["account"], payload["caption"]
     try:
         media.check_image_record(payload["image"])
     except ValueError as exc:
@@ -70,6 +76,50 @@ def validate_photo(payload: dict[str, Any]) -> None:
     check_image_shape(image["width"], image["height"])
     if payload["arguments"] != _arguments(account["id"], caption, image["url"]):
         raise InvalidSocialActionError("The post must match the approved image, caption and account")
+
+
+def _video_arguments(account_id: str, caption: str, video_url: str) -> dict[str, Any]:
+    arguments: dict[str, Any] = {
+        "ig_user_id": account_id, "video_url": video_url, "media_type": "REELS",
+        "share_to_feed": True,
+    }
+    if caption:
+        arguments["caption"] = caption
+    return arguments
+
+
+def validate_video(payload: dict[str, Any]) -> None:
+    if set(payload) != {"account", "caption", "video", "arguments"}:
+        raise InvalidSocialActionError("Unexpected post fields")
+    _check_account_and_caption(payload)
+    try:
+        media.check_video_record(payload["video"])
+    except ValueError as exc:
+        raise InvalidSocialActionError(str(exc)) from exc
+    expected = _video_arguments(
+        payload["account"]["id"], payload["caption"], payload["video"]["url"]
+    )
+    if payload["arguments"] != expected:
+        raise InvalidSocialActionError("The post must match the approved video, caption and account")
+
+
+def validate_media(payload: dict[str, Any]) -> None:
+    """Photos and videos start with the same Instagram tool, so they are one action."""
+    if "video" in payload:
+        validate_video(payload)
+    else:
+        validate_photo(payload)
+
+
+def build_video_payload(
+    *, account: dict[str, str], caption: str, video: dict[str, Any]
+) -> dict[str, Any]:
+    payload = {
+        "account": account, "caption": caption, "video": video,
+        "arguments": _video_arguments(account["id"], caption, video["url"]),
+    }
+    validate_video(payload)
+    return payload
 
 
 def build_photo_payload(
@@ -144,9 +194,10 @@ def publish_step(payload: dict[str, Any], data: Any) -> FollowUp | None:
     created = container_id(data)
     if created is None:
         return None
-    return FollowUp(
-        PUBLISH_TOOL, {"ig_user_id": payload["account"]["id"], "creation_id": created}
-    )
+    arguments = {"ig_user_id": payload["account"]["id"], "creation_id": created}
+    if "video" in payload:
+        arguments["max_wait_seconds"] = VIDEO_WAIT_SECONDS
+    return FollowUp(PUBLISH_TOOL, arguments)
 
 
 def media_id(data: Any) -> str | None:
@@ -158,4 +209,5 @@ def no_url(_data: Any, _media_id: str | None) -> str | None:
 
 
 async def check_photo_unchanged(payload: dict[str, Any]) -> None:
-    await media.verify_unchanged(payload["image"], IMAGE_TYPES)
+    if "image" in payload:
+        await media.verify_unchanged(payload["image"], IMAGE_TYPES)

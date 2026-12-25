@@ -7,6 +7,7 @@ from cognitive_mesh.integrations.gateway import ActionRejectedError
 from cognitive_mesh.models import PublicationStatus, TaskStatus
 from cognitive_mesh.services import approvals as approval_svc
 from cognitive_mesh.services import publishing
+from cognitive_mesh.services.ad_campaigns import GuardContext
 from cognitive_mesh.services.errors import ApprovalInvalidError, ConfigurationError, ConflictError
 from cognitive_mesh.workflows.command_graph.context import NodeContext, NodeFunction
 from cognitive_mesh.workflows.command_graph.messages import PUBLISH_BLOCKED
@@ -52,15 +53,16 @@ def build_publish_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
             target = approval.target_account_id
             action = get_action(approval.action_type)
             assert action is not None  # reserve() verified it
-            arguments = action.arguments(approval.payload)
             approved_payload = dict(approval.payload)
             toolkit, tool = approval.toolkit_slug, approval.tool_slug
 
         status, post_id, url, error = PublicationStatus.PUBLISHED, None, None, None
         note: str | None = None
         try:
-            if action.pre_check is not None:
-                await action.pre_check(approved_payload)  # nothing has been sent yet
+            arguments = await action.ready_arguments(  # nothing has been sent yet
+                GuardContext(db, deps.gateway, state["user_id"], task.workspace_id),
+                approved_payload,
+            )
             data = await deps.gateway.execute_approved_action(
                 user_id=state["user_id"], toolkit_slug=toolkit, tool_slug=tool,
                 connected_account_id=target, arguments=arguments,
