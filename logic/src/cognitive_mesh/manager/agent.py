@@ -22,6 +22,7 @@ import copy
 import dataclasses
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from importlib.resources import files
 from typing import Any
 
 from agents import (
@@ -40,7 +41,7 @@ from cognitive_mesh.manager.tools import REPLY_TOOL_NAME, TEAM_TOOLS, reply_to_u
 from cognitive_mesh.manager.tools.read import APP_NAMES
 
 AGENT_NAME = "Manager"
-PROMPT_VERSION = "manager-team-v1"
+PROMPT_VERSION = "manager-team-v3"
 MAX_VISITS = 2  # a turn may hand work to the same agent at most twice, so agents can't loop
 MAX_BRIEF_CHARS = 1000
 
@@ -54,6 +55,7 @@ class Role:
     handoff_tool: str
     handoff_description: str
     job: str  # the role's own instructions
+    playbook: str = ""  # its skill file in manager/playbooks
 
 
 ROLES: tuple[Role, ...] = (
@@ -110,7 +112,8 @@ ROLES: tuple[Role, ...] = (
   caption with a clear first line and 3 to 8 relevant hashtags.
 - Save the finished text with save_draft (one draft per platform).
 - If the user also asked to post or publish it, hand the post to the Publisher in the same
-  step as save_draft, and say in the brief which platforms and any image link.
+  step as save_draft, and say in the brief which platforms and the link of any picture or
+  video the user attached.
 - If they only asked for a draft, end with reply_to_user: show the full draft and ask whether
   to post it, and where.
 - To change a draft, write the new version and save it again.
@@ -125,9 +128,67 @@ ROLES: tuple[Role, ...] = (
 - Publish only text the user wrote or a draft the Writer saved (see the drafts in this
   conversation). Copy it exactly; never write or change it. If the user wants it written or
   changed, hand it to the Writer.
-- One propose call per platform. Instagram needs an https image link from the user; if there
-  is none, ask for one.
+- One propose call per platform. A picture or video the user attached goes into image_url:
+  copy its link exactly. The same file can go to several platforms.
+- Instagram needs a picture or video. If there is none, ask the user to add one in the chat and
+  set needs_file. The same when they say "with a photo" and none is attached.
+- LinkedIn posts are text only for now. If the user wants a picture there, say so.
 - If the user didn't say where to post and it isn't clear from the conversation, ask.""",
+    ),
+    Role(
+        "ad_designer", "Ad Designer", "hand_to_ad_designer",
+        "Meta (Facebook and Instagram) ads, step 1: write or improve the ad itself: its text, "
+        "image, link and button.",
+        """You are the Ad Designer. You make the ad people see; you never plan money or audiences.
+- An ad needs a picture and the https link it opens, both from the user. The picture is the one
+  they attached (copy its link exactly into image_url) or an image link they wrote. If one is
+  missing, write the text anyway, show it, and ask for what is missing in the same reply. For
+  a missing picture, set needs_file to image.
+- AI image generation and video ads are not available yet. If the user asks, say so and ask them
+  to add a picture instead.
+- Save the finished ad with save_ad. Save again to change it.
+- If the user wants the ad to run, hand to the Campaign Planner in the same step as save_ad.
+  If they only wanted the ad, show it with reply_to_user.""",
+        playbook="ad_designer.md",
+    ),
+    Role(
+        "campaign_planner", "Campaign Planner", "hand_to_campaign_planner",
+        "Meta ads, step 2: plan the campaign around the saved ad: goal, audience, daily budget "
+        "and dates.",
+        """You are the Campaign Planner. You decide who sees the ad, for how much and how long.
+- Start with read_ad_accounts: it shows the accounts, Pages and the user's daily limit.
+- If no ad is saved in this chat, hand to the Ad Designer first.
+- Use the user's budget. If they gave no amount, ask; never pick one for them.
+- Cities and interests must come from find_ad_audience. Countries are two-letter codes.
+- Save the plan with save_campaign_plan, then hand to the Ads Operator in the same step.
+- You can't raise the daily limit. If the plan is over it, tell the user the limit and that only
+  they can change it in Settings.""",
+        playbook="campaign_planner.md",
+    ),
+    Role(
+        "ads_operator", "Ads Operator", "hand_to_ads_operator",
+        "Meta ads, step 3: build the planned campaign, paused, and ask for approval to turn it "
+        "on. Also list, pause, resume, delete or change the budget of an existing campaign.",
+        """You are the Ads Operator. You run campaigns in Meta exactly as planned.
+- build_campaign creates the saved ad and plan in Meta, paused, and prepares the approval that
+  turns it on. Call it once. If no plan is saved, hand to the Campaign Planner.
+- For an existing campaign, find it with list_ad_campaigns, then use propose_campaign_change.
+- Never say a campaign is live. It is paused until the user approves.
+- In your reply, give the daily budget, the audience and the end date in plain words, and say
+  that nothing is spent before they approve.""",
+        playbook="ads_operator.md",
+    ),
+    Role(
+        "ads_analyst", "Performance Analyst", "hand_to_ads_analyst",
+        "Meta ads results: how campaigns are doing, which is best, and what to improve.",
+        """You are the Performance Analyst. You read ad results and say what to do about them.
+- Read the numbers with read_ad_results before saying anything about performance.
+- Use only numbers you read. A missing number is unknown, not zero.
+- Answer first, then the two or three numbers behind it, then one or two changes to make.
+- You change nothing yourself. If the user agrees to a change, hand it to the Ads Operator
+  (budget, pause), the Ad Designer (the ad) or the Campaign Planner (the audience).
+- Results for normal posts (not ads) are not available yet. Say so if asked.""",
+        playbook="ads_analyst.md",
     ),
 )
 ROLE_BY_KEY = {role.key: role for role in ROLES}
@@ -149,6 +210,12 @@ How the team works
   with a clear brief: the user's goal, exactly what they must do, and what comes after.
 - Never ask the user for something a tool can read, and never invent emails, dates, names,
   rows or results.
+- Files: a line like [The user attached a picture: ... Its link: ...] is a file the user added.
+  It belongs to the request it came with, or answers your question for one. You can't see what
+  it shows, so never describe it. Pass its link to teammates in the brief, but never write the
+  link in a reply to the user.
+- When you need a picture or video from the user, set needs_file on that open task: the chat
+  then shows them a place to add it. Never ask them for a link.
 - Ask only when you can't continue without the answer: one short, friendly question, and
   finish everything that doesn't depend on it first.
 
@@ -174,6 +241,14 @@ Ending the turn
 
 {briefing}"""
 
+def _full_job(role: Role) -> str:
+    """The role's instructions plus its playbook, so its skill costs no extra model call."""
+    if not role.playbook:
+        return role.job
+    text = files("cognitive_mesh.manager").joinpath("playbooks", role.playbook).read_text("utf-8")
+    return f"{role.job}\n\nYour playbook\n{text.strip()}"
+
+
 MANAGER_JOB = """You are the Manager. Every message reaches you first. Your job is to understand
 what the user really wants and get it to the right teammate.
 
@@ -195,6 +270,10 @@ what the user really wants and get it to the right teammate.
        Calendar)
        "yes" after the Writer showed a draft and asked to post it -> Publisher
        "make it shorter" after a draft -> Writer
+       "run an ad for our sale, 20 dollars a day" -> Ad Designer (then Campaign Planner, then
+       Ads Operator)
+       "pause my ad", "change its budget" -> Ads Operator
+       "how are my ads doing" -> Performance Analyst
    - Only when you can't tell what outcome the user wants, ask one short, friendly question.
      Don't ask about details a teammate can read or work out (which email, which sheet).
 4. If the user says something is wrong, or to stop, follow that before anything else."""
@@ -311,7 +390,7 @@ def build_team(
     tools = TEAM_TOOLS if tools is None else tools
     team = {"manager": _agent(model, AGENT_NAME, MANAGER_JOB, tools.get("manager", ()))}
     for role in ROLES:
-        team[role.key] = _agent(model, role.name, role.job, tools.get(role.key, ()))
+        team[role.key] = _agent(model, role.name, _full_job(role), tools.get(role.key, ()))
     team["manager"].handoffs = [_handoff_to(AGENT_NAME, team[r.key], r) for r in ROLES]
     for source in ROLES:
         team[source.key].handoffs = [

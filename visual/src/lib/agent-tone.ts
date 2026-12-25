@@ -8,6 +8,10 @@ const AGENT_TONE: Record<string, string> = {
   Notion: "bg-muted text-ink",
   Writer: "bg-brand-wash text-brand-deep",
   Publisher: "bg-attention-wash text-attention-deep",
+  "Ad Designer": "bg-brand-wash text-brand-deep",
+  "Campaign Planner": "bg-warning-wash text-warning-deep",
+  "Ads Operator": "bg-attention-wash text-attention-deep",
+  "Performance Analyst": "bg-success-wash text-success-deep",
 };
 
 export const agentTone = (agent: string) => AGENT_TONE[agent] ?? "bg-muted text-muted-foreground";

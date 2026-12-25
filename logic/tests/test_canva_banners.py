@@ -185,7 +185,8 @@ async def test_exhausted_instagram_quota_makes_no_canva_design(
 # ---------- safety rules ----------
 def test_canva_drafts_are_private_and_never_publishing_tools() -> None:
     drafts = {c.tool_slug for c in capabilities_for(AgentRole.DESIGN) if c.risk is RiskLevel.PRIVATE_DRAFT}
-    assert drafts == PRIVATE_DRAFT_TOOLS == {
+    assert drafts <= PRIVATE_DRAFT_TOOLS
+    assert drafts == {
         canva.UPLOAD_TOOL, canva.DESIGN_TOOL, canva.EXPORT_TOOL,
     }
     assert not PRIVATE_DRAFT_TOOLS & (APPROVED_ACTION_TOOLS | READ_ONLY_TOOLS)

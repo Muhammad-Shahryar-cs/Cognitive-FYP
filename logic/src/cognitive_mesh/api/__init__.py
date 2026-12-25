@@ -10,6 +10,7 @@ from cognitive_mesh.api import (
     memories,
     onboarding,
     tasks,
+    uploads,
     workflow_runs,
     workspaces,
 )
@@ -21,6 +22,7 @@ api_router.include_router(workspaces.router)
 api_router.include_router(connectors.router)
 api_router.include_router(chats.router)
 api_router.include_router(tasks.router)
+api_router.include_router(uploads.router)
 api_router.include_router(approvals.router)
 api_router.include_router(memories.router)
 api_router.include_router(onboarding.router)

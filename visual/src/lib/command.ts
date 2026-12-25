@@ -1,6 +1,7 @@
 import "server-only";
 
 import { backendFetch } from "@/lib/api";
+import type { Attachment, FileNeed } from "@/lib/media";
 
 export type Chat = { id: string; title: string; created_at: string; updated_at: string };
 
@@ -10,6 +11,7 @@ export type Message = {
   content: string;
   task_id: string | null;
   created_at: string;
+  attachments: Attachment[];
 };
 
 export type TaskStatus =
@@ -35,7 +37,12 @@ export type Task = {
   route_label: string | null;
 };
 
-export type ChatDetail = { chat: Chat; messages: Message[]; tasks: Task[] };
+export type ChatDetail = {
+  chat: Chat;
+  messages: Message[];
+  tasks: Task[];
+  needs_file: FileNeed;
+};
 
 export type DraftSource = {
   id: string;
@@ -219,7 +226,18 @@ export type NotionPayload = {
 export type SocialActionType =
   | "facebook.publish_post"
   | "facebook.publish_photo"
+  | "facebook.publish_video"
   | "instagram.publish_photo";
+
+/** The exact picture or video an approval is for. */
+export type MediaRecord = {
+  url: string;
+  sha256: string;
+  content_type: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+};
 
 export type SocialPayload = {
   page?: { id: string; name: string };
@@ -227,14 +245,8 @@ export type SocialPayload = {
   message?: string;
   caption?: string;
   design?: { id: string; edit_url: string | null };
-  image?: {
-    url: string;
-    sha256: string;
-    content_type: string;
-    size: number;
-    width: number | null;
-    height: number | null;
-  };
+  image?: MediaRecord;
+  video?: MediaRecord;
 };
 
 export type Approval = ApprovalBase &
@@ -263,6 +275,35 @@ export type WorkflowStepStatus =
   | "FAILED"
   | "NEEDS_CHECK"
   | "SKIPPED";
+
+export type AdsActionType =
+  | "meta_ads.launch_campaign"
+  | "meta_ads.change_campaign"
+  | "meta_ads.delete_campaign";
+
+/** Amounts in `texts` come from the backend, which checks them against the approved budget. */
+export type AdsPayload = {
+  campaign: { id: string; name: string };
+  account: { id: string; name: string; currency: string };
+  change?: "pause" | "budget";
+  texts: { budget?: string | null; old_budget?: string | null; total?: string };
+  details?: {
+    goal: string;
+    category: string;
+    page: { id: string; name: string };
+    audience: {
+      countries: string[];
+      cities: { id: string; name: string }[];
+      radius_miles: number | null;
+      age_min: number;
+      age_max: number;
+      gender: string;
+      interests: { id: string; name: string }[];
+    };
+    schedule: { start: string; end: string; days: number };
+    ad: { message: string; image: { url: string }; website_url: string; button: string };
+  } | null;
+};
 
 export type WorkflowStep = {
   key: string;

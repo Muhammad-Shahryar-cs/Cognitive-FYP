@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { timeAgo } from "@/lib/dashboard";
 import { PLATFORM_NAME, type PublishedPost } from "@/lib/dashboard-types";
+import { mediaSrc } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<PublishedPost["status"], { label: string; className: string } | null> = {
@@ -20,7 +21,7 @@ export function PostCard({ post, logo }: { post: PublishedPost; logo: string | n
     <article className="flex w-full flex-col overflow-hidden rounded-2xl border bg-card">
       {post.image_url && (
         <div className="relative aspect-[4/3] bg-muted">
-          <Image src={post.image_url} alt="" fill unoptimized sizes="320px" className="object-cover" />
+          <Image src={mediaSrc(post.image_url)} alt="" fill unoptimized sizes="320px" className="object-cover" />
         </div>
       )}
       <div className="flex flex-1 flex-col gap-3 p-4">

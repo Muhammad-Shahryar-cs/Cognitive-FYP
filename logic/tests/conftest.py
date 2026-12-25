@@ -108,6 +108,7 @@ class FakeGateway:
         self.instagram_quota: dict = {"data": [{"quota_usage": 2, "config": {"quota_total": 100}}]}
         self.publish_responses: list[dict] = []  # consumed in order before publish_response
         self.draft_uploads: list[tuple] = []
+        self.shared: list[dict] = []  # files given a temporary public link
         self.draft_calls: list[tuple[str, dict]] = []
         self.canva_responses: dict[str, dict] = {
             "CANVA_CREATE_URL_ASSET_UPLOAD_JOB": {"job": {"id": "up1", "status": "in_progress"}},
@@ -255,6 +256,15 @@ class FakeGateway:
 
         return work(Session())
 
+    async def share_file(  # type: ignore[no-untyped-def]
+        self, *, user_id, toolkit_slug, content, filename, mimetype
+    ) -> str:
+        self._check()
+        self.shared.append(
+            {"user_id": user_id, "toolkit": toolkit_slug, "content": content, "mimetype": mimetype}
+        )
+        return f"https://files.composio.example/{len(self.shared)}/{filename}"
+
     async def execute_approved_action(  # type: ignore[no-untyped-def]
         self, *, user_id, toolkit_slug, tool_slug, connected_account_id, arguments
     ):
@@ -294,6 +304,7 @@ def settings(tmp_path: Path) -> Settings:
         run_worker=False,  # tests drive the runner explicitly with run_once()
         checkpoint_db_path=(tmp_path / 'checkpoints.db').as_posix(),
         memory_db_path=(tmp_path / 'memory.db').as_posix(),
+        uploads_dir=(tmp_path / 'uploads').as_posix(),
         google_api_key="",
     )
 

@@ -9,7 +9,8 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cognitive_mesh.models import ChatMemory, Message, MessageRole
+from cognitive_mesh.models import ChatMemory, Message, MessageRole, Upload
+from cognitive_mesh.services import uploads
 
 MAX_HISTORY_MESSAGES = 12
 MAX_MESSAGE_CHARS = 800
@@ -35,17 +36,32 @@ async def recent_messages(
     return list(reversed(list(rows)))
 
 
-def as_input(messages: list[Message], request: str) -> list[dict[str, Any]]:
-    """SDK input items: earlier turns, then the current request."""
+def with_files(text: str, files: list[Upload]) -> str:
+    """The user's words, then one line for each file they attached."""
+    return "\n".join([text, *(uploads.describe(f) for f in files)])
+
+
+def as_input(
+    messages: list[Message], request: str, files: dict[uuid.UUID, list[Upload]] | None = None,
+    attached: list[Upload] | None = None,
+) -> list[dict[str, Any]]:
+    """SDK input items: earlier turns, then the current request, each with its files."""
+    files = files or {}
+
+    def sent_with(message: Message) -> list[Upload]:
+        if message.role != MessageRole.USER or message.task_id is None:
+            return []
+        return files.get(message.task_id, [])
+
     items: list[dict[str, Any]] = [
         {
             "role": "user" if m.role == MessageRole.USER else "assistant",
-            "content": _clip(m.content),
+            "content": with_files(_clip(m.content), sent_with(m)),
         }
         for m in messages
         if m.role in (MessageRole.USER, MessageRole.ASSISTANT) and m.content.strip()
     ]
-    items.append({"role": "user", "content": request})
+    items.append({"role": "user", "content": with_files(request, attached or [])})
     return items
 
 

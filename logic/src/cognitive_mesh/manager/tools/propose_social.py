@@ -13,7 +13,7 @@ from cognitive_mesh.manager.context import ManagerContext
 from cognitive_mesh.manager.plan import ProposalError
 from cognitive_mesh.manager.provenance import POST_SOURCES, Evidence, UngroundedValueError
 from cognitive_mesh.manager.tools.common import not_connected, not_prepared, queued
-from cognitive_mesh.services import social_actions
+from cognitive_mesh.services import social_actions, uploads
 from cognitive_mesh.workflows.social_commands import SocialPost
 
 Ctx = RunContextWrapper[ManagerContext]
@@ -40,7 +40,8 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
         platform: "facebook" or "instagram".
         text: The post text, copied exactly from the user's message or from the Writer's saved
             draft. Never write or change it yourself.
-        image_url: An https image link the user gave, or empty. Instagram needs one.
+        image_url: The link of the picture or video the user attached, copied exactly, or an
+            https image link the user wrote, or empty. Instagram needs one.
     """
     context = ctx.context
     toolkit = _PLATFORMS.get(platform.strip().lower())
@@ -50,7 +51,11 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
         return not_connected(_NAMES[toolkit])
     body, link = text.strip(), image_url.strip()
     if toolkit == instagram.TOOLKIT and not link:
-        return not_prepared("Instagram needs an image link. Ask the user for one.")
+        context.file_needed = "image_or_video"
+        return not_prepared(
+            "Instagram needs a picture or video. Ask the user to add one in the chat, and set "
+            "needs_file to image_or_video on that open task."
+        )
     origin = None
     try:
         if body:
@@ -60,6 +65,7 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
         prepared = await social_actions.prepare_post(
             context.gateway, context.user_id,
             SocialPost(platform=toolkit, text=body or None, image_url=link or None),
+            attached=await uploads.find(context.db, context.workspace_id, link),
         )
         step = context.plan.add(
             action_type=prepared.action_type, payload=prepared.payload,
@@ -70,7 +76,7 @@ async def propose_social_post(ctx: Ctx, platform: str, text: str, image_url: str
         return not_prepared(f"{exc} {NOT_GROUNDED}")
     except social_actions.SocialStop as exc:
         return not_prepared(str(exc))
-    except (ProposalError, ValueError) as exc:
+    except (ProposalError, uploads.UploadError, ValueError) as exc:
         return not_prepared(str(exc))
     except (IntegrationUnavailableError, ToolExecutionError):
         return f"{_NAMES[toolkit]} is unavailable right now. Nothing was prepared."

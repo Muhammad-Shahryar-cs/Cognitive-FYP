@@ -175,6 +175,12 @@ const COPY: Record<
     note: "Approving publishes exactly this image and text on the Page right away. Anyone can see it.",
     canRevise: false,
   },
+  "facebook.publish_video": {
+    title: "Publish this video on your Facebook Page?",
+    button: "Approve and publish",
+    note: "Approving publishes exactly this video and text on the Page right away. Anyone can see it.",
+    canRevise: false,
+  },
   "instagram.publish_photo": {
     title: "Publish this on Instagram?",
     button: "Approve and publish",

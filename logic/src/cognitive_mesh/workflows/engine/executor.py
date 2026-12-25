@@ -29,6 +29,7 @@ from cognitive_mesh.models import (
 )
 from cognitive_mesh.security.approval_signing import ApprovalSigner
 from cognitive_mesh.services import audit
+from cognitive_mesh.services.ad_campaigns import GuardContext
 from cognitive_mesh.workflows.engine.ledger import close_run, load_steps, plan_problem
 from cognitive_mesh.workflows.engine.plan import (
     PlanReferenceError,
@@ -284,12 +285,15 @@ async def _send(
     assert action is not None
     status, external_id, url, error = WorkflowStepStatus.SUCCEEDED, None, None, None
     try:
+        arguments = await action.ready_arguments(
+            GuardContext(db, gateway, str(run.created_by), run.workspace_id), resolved
+        )
         data = await gateway.execute_approved_action(
             user_id=str(run.created_by),
             toolkit_slug=step.toolkit_slug or "",
             tool_slug=step.tool_slug or "",
             connected_account_id=step.target_account_id or "",
-            arguments=action.arguments(resolved),
+            arguments=arguments,
         )
         external_id = action.result_id(data)
         url = action.result_url(data, external_id)

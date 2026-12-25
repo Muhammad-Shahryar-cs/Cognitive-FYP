@@ -10,6 +10,7 @@
 """
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -27,6 +28,7 @@ from cognitive_mesh.manager.service import ManagerOutcome, ManagerService, Manag
 from cognitive_mesh.manager.state import ManagerState, load_state, save_state
 from cognitive_mesh.models import ConnectionStatus, IntegrationConnection, MessageRole, Task
 from cognitive_mesh.security.approval_signing import ApprovalSigner
+from cognitive_mesh.services import uploads
 from cognitive_mesh.services.active_items import load_active_items
 from cognitive_mesh.services.conversation import CANCEL_WORDS, CANCELLED_REPLY
 from cognitive_mesh.services.errors import DomainError
@@ -39,6 +41,28 @@ NO_SIGNER = (
     "I prepared the changes, but approvals aren't configured on this server, so nothing was "
     "changed."
 )
+
+# The legacy router can't use files, so it must never answer for them (it could post without the
+# picture the user added).
+FILES_NOT_USED = (
+    "I couldn't reach the AI model just now, so I did nothing with your file. Please send your "
+    "message again in a moment, with the file."
+)
+# Only the agent team can make ads. If it can't run, say so instead of letting the legacy router
+# list what it can do, which reads as "there is no ads agent".
+ADS_NOT_AVAILABLE = (
+    "I couldn't reach the AI model just now, so I didn't start your ad and nothing was changed. "
+    "Please try again in a moment."
+)
+_ADS_REQUEST = re.compile(
+    r"\b(ads?|advert\w*|campaigns?|boost\w*|sponsor\w*)\b"
+    r"|\b(an|the|my|this|run|facebook|instagram)\s+adds?\b",  # "run an add" is a common typo
+    re.IGNORECASE,
+)
+
+
+def is_ads_request(text: str) -> bool:
+    return bool(_ADS_REQUEST.search(text))
 
 
 @dataclass(frozen=True)
@@ -94,6 +118,11 @@ async def _connected(session: Any, workspace_id: uuid.UUID) -> frozenset[str]:
     return frozenset(rows)
 
 
+async def has_files(db: Database, task: Task) -> bool:
+    async with db.sessionmaker() as s:
+        return bool(await uploads.for_tasks(s, task.workspace_id, [task.id]))
+
+
 async def _finish(
     db: Database, task: Task, state: ManagerState, route: dict[str, Any]
 ) -> None:
@@ -129,11 +158,13 @@ async def handle(
             await s.commit()
             await _finish(db, task, ManagerState(), _stored(task.request, None, CANCELLED_REPLY))
             return FrontDoorResult(reply=CANCELLED_REPLY)
+        attached = (await uploads.for_tasks(s, task.workspace_id, [task.id])).get(task.id, [])
         if service is None:
-            return None
+            return FrontDoorResult(reply=FILES_NOT_USED) if attached else None
         connected = await _connected(s, task.workspace_id)
         active = await load_active_items(s, task.workspace_id, task.chat_id)
         earlier = await history.recent_messages(s, task.chat_id, task.id)
+        files = await uploads.for_tasks(s, task.workspace_id, [m.task_id for m in earlier])
         summary = await history.chat_summary(s, task.chat_id)
         await s.commit()  # never hold a database transaction open during a model call
 
@@ -160,6 +191,8 @@ async def handle(
     for message in earlier:
         if message.role == MessageRole.USER:
             context.provenance.add("user", "earlier message", message.content)
+    for upload in (*attached, *(f for group in files.values() for f in group)):
+        context.provenance.add("user", "attached file", uploads.reference(upload))
     for fact in facts:
         context.provenance.add("memory", "saved fact", fact)
     for name, address in contacts.items():
@@ -168,8 +201,16 @@ async def handle(
         context.provenance.add("draft", f"{draft.platform} draft", draft.text)
 
     try:
-        outcome = await service.run(context, history.as_input(earlier, task.request))
+        outcome = await service.run(
+            context, history.as_input(earlier, task.request, files, attached)
+        )
     except ManagerUnavailableError:
+        if attached:
+            logger.warning("Manager agent unavailable for a message with files", exc_info=True)
+            return FrontDoorResult(reply=FILES_NOT_USED)
+        if is_ads_request(task.request):
+            logger.warning("Manager agent unavailable for an ads request", exc_info=True)
+            return FrontDoorResult(reply=ADS_NOT_AVAILABLE)
         logger.warning("Manager agent unavailable; using the legacy router", exc_info=True)
         return None
 

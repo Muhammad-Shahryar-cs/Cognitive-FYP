@@ -14,13 +14,10 @@ export class ApiError extends Error {
 }
 
 /**
- * Call the FastAPI backend from server code.
+ * Call the FastAPI backend from server code and return its response, for files.
  * Attaches the signed-in user's Clerk session token as a Bearer token.
  */
-export async function backendFetch<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
+export async function backendRequest(path: string, init: RequestInit = {}): Promise<Response> {
   const { getToken } = await auth();
   const token = await getToken();
 
@@ -38,8 +35,16 @@ export async function backendFetch<T>(
 
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new ApiError(res.status, body?.detail ?? res.statusText);
+    // A value the backend refused before running comes as a list, not as a message.
+    const detail = typeof body?.detail === "string" ? body.detail : res.statusText;
+    throw new ApiError(res.status, detail);
   }
+  return res;
+}
+
+/** Call the backend and read its JSON answer. */
+export async function backendFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await backendRequest(path, init);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }

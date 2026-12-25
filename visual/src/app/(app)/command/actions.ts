@@ -17,7 +17,11 @@ export async function sendCommandAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const request = String(formData.get("request") ?? "").trim();
+  const uploadIds = formData.getAll("upload_id").map(String).filter(Boolean);
+  const typed = String(formData.get("request") ?? "").trim();
+  // A file sent alone usually answers "add your picture", so it needs no words.
+  const request =
+    typed || (uploadIds.length > 1 ? "Use these files." : uploadIds.length ? "Use this file." : "");
   if (!request) return { error: "Type a command first." };
 
   let targetChat = chatId;
@@ -31,7 +35,7 @@ export async function sendCommandAction(
     }
     await backendFetch<Task>(`/chats/${encodeURIComponent(targetChat)}/tasks`, {
       method: "POST",
-      body: JSON.stringify({ request }),
+      body: JSON.stringify({ request, upload_ids: uploadIds }),
     });
   } catch (e) {
     return { error: message(e) };

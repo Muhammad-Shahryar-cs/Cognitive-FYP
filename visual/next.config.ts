@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Videos added in chat pass through proxy.ts; its default would cut them off at 10 MB.
+    proxyClientMaxBodySize: "105mb",
+  },
   images: {
     // App logos served by Composio for the Connector Hub.
     remotePatterns: [{ protocol: "https", hostname: "logos.composio.dev" }],

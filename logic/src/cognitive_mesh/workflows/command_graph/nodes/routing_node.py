@@ -45,7 +45,11 @@ def build_routing_nodes(ctx: NodeContext) -> dict[str, NodeFunction]:
         # A task with a legacy route (a retry, or a child task the Manager started) stays on
         # the legacy path; everything else goes to the Manager first when it is enabled.
         manager_task = front_door.is_manager_route(task.resolved_route)
-        if manager_task or (deps.manager is not None and not task.resolved_route):
+        # A message with files goes there even when it is off: the legacy path would ignore them.
+        if manager_task or (
+            not task.resolved_route
+            and (deps.manager is not None or await front_door.has_files(db, task))
+        ):
             async def progress(name: str, detail: dict) -> None:
                 await event(state, name, "manager", detail)
 

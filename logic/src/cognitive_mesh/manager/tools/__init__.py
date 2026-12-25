@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 from agents import FunctionTool
 
-from cognitive_mesh.manager.tools import read
+from cognitive_mesh.manager.tools import ads, read
 from cognitive_mesh.manager.tools.delegate import (
     DELEGATE_TOOLS,
     remember_fact,
@@ -40,6 +40,10 @@ TEAM_TOOLS: dict[str, Sequence[FunctionTool]] = {
     "notion": (read.find_notion_pages, read.read_notion_page, *NOTION_TOOLS),
     "writer": (save_draft, start_linkedin_writer, read.recall_memory),
     "publisher": SOCIAL_TOOLS,
+    "ad_designer": (ads.save_ad,),
+    "campaign_planner": (ads.read_ad_accounts, ads.find_ad_audience, ads.save_campaign_plan),
+    "ads_operator": (ads.build_campaign, ads.list_ad_campaigns, ads.propose_campaign_change),
+    "ads_analyst": (ads.read_ad_results, ads.list_ad_campaigns),
 }
 
 # Every tool once, for checks that look at the whole set.
@@ -52,6 +56,7 @@ MANAGER_TOOLS: tuple[FunctionTool, ...] = (
     *SOCIAL_TOOLS,
     *DELEGATE_TOOLS,
     *DRAFT_TOOLS,
+    *ads.ADS_TOOLS,
 )
 
 __all__ = [

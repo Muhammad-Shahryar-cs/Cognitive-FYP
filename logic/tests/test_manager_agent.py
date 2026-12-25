@@ -232,6 +232,25 @@ async def test_manager_failure_falls_back_to_the_legacy_router(
     assert await status(mclient, task) == "COMPLETED"
 
 
+async def test_an_ads_request_says_the_model_is_down_instead_of_listing_other_apps(
+    mclient: httpx.AsyncClient, manager_app: FastAPI, model: ScriptedModel
+) -> None:
+    model.extend([RuntimeError("Bedrock 401, Gemini 503")])
+    chat = await new_chat(mclient)
+
+    task = await say(mclient, manager_app, chat, "i want to run an add on my facebook")
+
+    assert await last_reply(mclient, chat) == front_door.ADS_NOT_AVAILABLE
+    assert await status(mclient, task) == "COMPLETED"
+
+
+def test_only_ad_messages_count_as_ads_requests() -> None:
+    for text in ("run an add on face book", "run the ad on this picture", "boost my post"):
+        assert front_door.is_ads_request(text), text
+    for text in ("add a contact to hubspot", "Add Sara to the invite", "post this to linkedin"):
+        assert not front_door.is_ads_request(text), text
+
+
 async def test_a_stored_turn_is_replayed_without_a_model_call() -> None:
     task = Task(
         workspace_id=uuid.uuid4(), chat_id=uuid.uuid4(), created_by=uuid.uuid4(),
@@ -273,7 +292,7 @@ def test_tool_schemas_have_no_refs_for_gemini() -> None:
     schema = inline_schema(reply_to_user.params_json_schema)
     assert "$ref" not in dumped(schema) and "$defs" not in schema
     item = schema["properties"]["open_tasks"]["items"]
-    assert set(item["properties"]) == {"id", "summary", "status", "question"}
+    assert set(item["properties"]) == {"id", "summary", "status", "question", "needs_file"}
 
 
 def _rate_limited() -> openai.RateLimitError:

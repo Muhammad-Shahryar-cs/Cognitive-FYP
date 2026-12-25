@@ -10,6 +10,8 @@ from cognitive_mesh.integrations.gateway import (
     IntegrationUnavailableError,
     ToolExecutionError,
 )
+from cognitive_mesh.models import Upload
+from cognitive_mesh.services import uploads
 from cognitive_mesh.workflows.social_commands import SocialPost
 
 
@@ -121,8 +123,9 @@ async def _make_banner(
 
 
 async def prepare_post(
-    gateway: IntegrationGateway, user_id: str, command: SocialPost
+    gateway: IntegrationGateway, user_id: str, command: SocialPost, attached: Upload | None = None
 ) -> PreparedPost:
+    """`attached` is the picture or video the user added in chat; it replaces an image link."""
     text = command.text or ""
     try:
         if command.platform == facebook.TOOLKIT:
@@ -133,9 +136,14 @@ async def prepare_post(
                     page=page, message=text, image=image, design=design
                 )
                 return PreparedPost(facebook.PHOTO_ACTION, payload, text)
-            if command.image_url:
-                image = await _image(
-                    command.image_url, facebook.IMAGE_TYPES, facebook.MAX_IMAGE_BYTES
+            if attached is not None and attached.kind == "video":
+                payload = facebook.build_video_payload(
+                    page=page, message=text, video=uploads.record(attached)
+                )
+                return PreparedPost(facebook.VIDEO_ACTION, payload, text)
+            if attached is not None or command.image_url:
+                image = uploads.record(attached) if attached is not None else await _image(
+                    command.image_url or "", facebook.IMAGE_TYPES, facebook.MAX_IMAGE_BYTES
                 )
                 payload = facebook.build_photo_payload(page=page, message=text, image=image)
                 return PreparedPost(facebook.PHOTO_ACTION, payload, text)
@@ -157,9 +165,16 @@ async def prepare_post(
                 "Instagram's limit of API posts for the last 24 hours is reached. "
                 "Try again later. Nothing was posted."
             )
+        if attached is not None and attached.kind == "video":
+            payload = instagram.build_video_payload(
+                account=account, caption=text, video=uploads.record(attached)
+            )
+            return PreparedPost(instagram.PHOTO_ACTION, payload, text)
         design = None
         if command.kind == "banner":  # checked after the quota, so no wasted Canva design
             image, design = await _make_banner(gateway, user_id, command)
+        elif attached is not None:
+            image = uploads.record(attached)
         else:
             assert command.image_url is not None
             image = await _image(

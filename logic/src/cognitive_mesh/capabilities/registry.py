@@ -34,6 +34,7 @@ class AgentRole(StrEnum):
     CRM = "crm"
     KNOWLEDGE = "knowledge"
     DESIGN = "design"
+    ADS = "ads"
 
 
 class CapabilityDeniedError(Exception):
@@ -48,6 +49,8 @@ class Capability:
     risk: RiskLevel
     agents: frozenset[AgentRole]
     action_type: str | None = None  # approval action; required for every write
+    # Arguments a private draft must always be sent with, e.g. a new ad campaign is PAUSED.
+    fixed_arguments: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if self.is_write != (self.action_type is not None):
@@ -87,6 +90,10 @@ CAPABILITIES: tuple[Capability, ...] = (
     _write(
         "social.facebook.photo.publish", "facebook", "FACEBOOK_CREATE_PHOTO_POST",
         RiskLevel.PUBLIC, AgentRole.SOCIAL, "facebook.publish_photo",
+    ),
+    _write(
+        "social.facebook.video.publish", "facebook", "FACEBOOK_CREATE_VIDEO_POST",
+        RiskLevel.PUBLIC, AgentRole.SOCIAL, "facebook.publish_video",
     ),
     _read("social.instagram.account.read", "instagram", "INSTAGRAM_GET_USER_INFO", AgentRole.SOCIAL),
     _read(
@@ -224,6 +231,39 @@ CAPABILITIES: tuple[Capability, ...] = (
         "notion.page.append", "notion", "NOTION_ADD_MULTIPLE_PAGE_CONTENT",
         RiskLevel.INTERNAL_WRITE, AgentRole.KNOWLEDGE, "notion.append_content",
     ),
+    _read("ads.accounts.list", "metaads", "METAADS_GET_AD_ACCOUNTS", AgentRole.ADS),
+    _read("ads.pages.list", "metaads", "METAADS_LIST_PROMOTABLE_PAGES", AgentRole.ADS),
+    _read("ads.campaigns.list", "metaads", "METAADS_LIST_CAMPAIGNS", AgentRole.ADS),
+    _read("ads.sets.list", "metaads", "METAADS_READ_ADSETS", AgentRole.ADS),
+    _read("ads.audience.search", "metaads", "METAADS_LIST_TARGETING_SEARCH", AgentRole.ADS),
+    _read("ads.insights.read", "metaads", "METAADS_GET_INSIGHTS", AgentRole.ADS),
+    # A new campaign can only be created paused, so building one never spends money. The ad set
+    # and ad only ever go inside a campaign built this way (services/ad_campaigns.py).
+    Capability(
+        "ads.campaign.create", "metaads", "METAADS_CREATE_CAMPAIGN",
+        RiskLevel.PRIVATE_DRAFT, frozenset({AgentRole.ADS}),
+        fixed_arguments=(("status", "PAUSED"),),
+    ),
+    Capability(
+        "ads.set.create", "metaads", "METAADS_CREATE_AD_SET",
+        RiskLevel.PRIVATE_DRAFT, frozenset({AgentRole.ADS}),
+    ),
+    Capability(
+        "ads.ad.create", "metaads", "METAADS_CREATE_AD",
+        RiskLevel.PRIVATE_DRAFT, frozenset({AgentRole.ADS}),
+    ),
+    _write(
+        "ads.campaign.launch", "metaads", "METAADS_SET_AD_OBJECT_STATUS",
+        RiskLevel.SPEND, AgentRole.ADS, "meta_ads.launch_campaign",
+    ),
+    _write(
+        "ads.campaign.change", "metaads", "METAADS_UPDATE_CAMPAIGN",
+        RiskLevel.SPEND, AgentRole.ADS, "meta_ads.change_campaign",
+    ),
+    _write(
+        "ads.campaign.delete", "metaads", "METAADS_DELETE_CAMPAIGN",
+        RiskLevel.INTERNAL_WRITE, AgentRole.ADS, "meta_ads.delete_campaign",
+    ),
 )
 
 _BY_NAME = {capability.name: capability for capability in CAPABILITIES}
@@ -255,6 +295,14 @@ def read_tool_slugs() -> frozenset[str]:
 
 def draft_tool_slugs() -> frozenset[str]:
     return frozenset(c.tool_slug for c in CAPABILITIES if c.risk is RiskLevel.PRIVATE_DRAFT)
+
+
+def draft_call_allowed(tool_slug: str, arguments: dict[str, object]) -> bool:
+    """Whether an unapproved call is a registered read, or a draft with its fixed arguments."""
+    capability = next((c for c in CAPABILITIES if c.tool_slug == tool_slug), None)
+    if capability is None or capability.is_write:
+        return False
+    return all(arguments.get(name) == value for name, value in capability.fixed_arguments)
 
 
 def write_tool_slugs() -> frozenset[str]:

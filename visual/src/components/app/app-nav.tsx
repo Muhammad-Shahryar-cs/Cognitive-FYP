@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, House, PlugZap, SquareTerminal } from "lucide-react";
+import { Brain, House, PlugZap, Settings, SquareTerminal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/command", label: "Command Center", icon: SquareTerminal },
   { href: "/connectors", label: "Connectors", icon: PlugZap },
   { href: "/memory", label: "Memory", icon: Brain },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 /** Sidebar links (desktop) or a scrolling tab row (phone). */

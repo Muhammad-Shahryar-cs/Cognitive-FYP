@@ -5,9 +5,13 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from cognitive_mesh.api.tasks import TaskOut, task_out
+from cognitive_mesh.api.uploads import UploadOut
 from cognitive_mesh.deps import CurrentAccountDep, SessionDep
+from cognitive_mesh.manager.state import FileNeed, needed_file
+from cognitive_mesh.models import Message, MessageRole
 from cognitive_mesh.services import chats as chat_svc
 from cognitive_mesh.services import tasks as task_svc
+from cognitive_mesh.services import uploads as upload_svc
 
 router = APIRouter(prefix="/chats", tags=["chats"])
 
@@ -37,16 +41,20 @@ class MessageOut(BaseModel):
     content: str
     task_id: uuid.UUID | None
     created_at: datetime
+    attachments: list[UploadOut] = []
 
 
 class TaskIn(BaseModel):
     request: str = Field(min_length=1, max_length=8000)
+    upload_ids: list[uuid.UUID] = Field(default=[], max_length=upload_svc.MAX_PER_COMMAND)
 
 
 class ChatDetailOut(BaseModel):
     chat: ChatOut
     messages: list[MessageOut]
     tasks: list[TaskOut]
+    # What the agents are waiting for, so the chat can show a place to add it.
+    needs_file: FileNeed
 
 
 @router.post("", response_model=ChatOut, status_code=status.HTTP_201_CREATED)
@@ -67,10 +75,21 @@ async def get_chat(
     chat = await chat_svc.get_chat(session, account, chat_id)
     messages = await chat_svc.list_messages(session, account, chat_id)
     tasks = await task_svc.list_tasks(session, account, chat_id)
+    files = await upload_svc.for_tasks(session, chat.workspace_id, [m.task_id for m in messages])
+
+    def shown(message: Message) -> MessageOut:
+        out = MessageOut.model_validate(message)
+        if message.role == MessageRole.USER and message.task_id is not None:
+            out.attachments = [
+                UploadOut.model_validate(f) for f in files.get(message.task_id, [])
+            ]
+        return out
+
     return ChatDetailOut(
         chat=ChatOut.model_validate(chat),
-        messages=[MessageOut.model_validate(m) for m in messages],
+        messages=[shown(m) for m in messages],
         tasks=[task_out(t) for t in tasks],
+        needs_file=await needed_file(session, chat.id),
     )
 
 
@@ -98,4 +117,6 @@ async def create_task(
     chat_id: uuid.UUID, body: TaskIn, account: CurrentAccountDep, session: SessionDep
 ) -> TaskOut:
     """A command for the AI employees. Stored as a message + task + first execution."""
-    return task_out(await task_svc.create_task(session, account, chat_id, body.request))
+    return task_out(
+        await task_svc.create_task(session, account, chat_id, body.request, body.upload_ids)
+    )
